@@ -132,13 +132,27 @@ class VideoDownloaderController extends GetxController
     }
   }
 
+  late final PageController downloaderPageController;
+
   @override
   void onInit() {
     super.onInit();
+    downloaderPageController = PageController();
     tabController = TabController(length: 2, vsync: this);
     _loadHistory();
     calculateStorageUsage();
     calculateCacheSize();
+  }
+
+  void changeTab(int index) {
+    currentTab.value = index;
+    if (downloaderPageController.hasClients) {
+      downloaderPageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeInOutCubic,
+      );
+    }
   }
 
   Future<Box<VideoModel>?> _getHistoryBox() async {
@@ -216,6 +230,7 @@ class VideoDownloaderController extends GetxController
 
   @override
   void onClose() {
+    downloaderPageController.dispose();
     tabController.dispose();
     textEditingController.dispose();
     super.onClose();

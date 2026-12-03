@@ -25,20 +25,20 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
         bottom: false,
         child: Column(
           children: [
-            // ── Main Body with 3 Tab Screens ──────────────────────────────────
+            // ── Main Body PageView with Silky Smooth Transitions ──────────────
             Expanded(
-              child: Obx(() {
-                switch (controller.currentTab.value) {
-                  case 0:
-                    return DownloaderHomeTab(controller: controller);
-                  case 1:
-                    return DownloaderDownloadsTab(controller: controller);
-                  case 2:
-                    return DownloaderMusicTab(controller: controller);
-                  default:
-                    return DownloaderHomeTab(controller: controller);
-                }
-              }),
+              child: PageView(
+                controller: controller.downloaderPageController,
+                physics: const NeverScrollableScrollPhysics(),
+                onPageChanged: (index) {
+                  controller.currentTab.value = index;
+                },
+                children: [
+                  DownloaderHomeTab(controller: controller),
+                  DownloaderDownloadsTab(controller: controller),
+                  DownloaderMusicTab(controller: controller),
+                ],
+              ),
             ),
 
             // ── Water Drop Liquid Navigation Bar ──────────────────────────────
@@ -111,7 +111,7 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
           iconSize: 26.0,
           selectedIndex: current,
           onItemSelected: (index) {
-            controller.currentTab.value = index;
+            controller.changeTab(index);
           },
           barItems: [
             BarItem(

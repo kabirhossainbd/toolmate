@@ -40,22 +40,21 @@ class HomeScreen extends GetView<HomeController> {
         bottom: false,
         child: Column(
           children: [
-            // ── Main Body Switcher ───────────────────────────────────────────
+            // ── Main Body PageView with Silky Smooth Transitions ──────────────
             Expanded(
-              child: Obx(() {
-                switch (controller.currentNavIndex.value) {
-                  case 0:
-                    return _buildHomeHubTab(context, scheme);
-                  case 1:
-                    return DownloaderHomeTab(controller: downloaderController);
-                  case 2:
-                    return DownloaderMusicTab(controller: downloaderController);
-                  case 3:
-                    return const UserProfileScreen();
-                  default:
-                    return _buildHomeHubTab(context, scheme);
-                }
-              }),
+              child: PageView(
+                controller: controller.pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                onPageChanged: (index) {
+                  controller.currentNavIndex.value = index;
+                },
+                children: [
+                  _buildHomeHubTab(context, scheme),
+                  DownloaderHomeTab(controller: downloaderController),
+                  DownloaderMusicTab(controller: downloaderController),
+                  const UserProfileScreen(),
+                ],
+              ),
             ),
 
             // ── Water Drop Liquid Bottom Navigation Bar ─────────────────────
@@ -205,7 +204,7 @@ class HomeScreen extends GetView<HomeController> {
           iconSize: 26.0,
           selectedIndex: current,
           onItemSelected: (index) {
-            controller.currentNavIndex.value = index;
+            controller.changeTab(index);
           },
           barItems: [
             BarItem(
