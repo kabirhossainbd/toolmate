@@ -22,6 +22,7 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
       appBar: _buildAppBar(context),
       extendBodyBehindAppBar: false,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             // ── Main Body with 3 Tab Screens ──────────────────────────────────
@@ -106,6 +107,8 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
         child: WaterDropNavBar(
           backgroundColor: navBg,
           waterDropColor: _kBlue,
+          bottomPadding: 8.0,
+          iconSize: 26.0,
           selectedIndex: current,
           onItemSelected: (index) {
             controller.currentTab.value = index;

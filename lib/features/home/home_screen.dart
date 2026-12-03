@@ -37,6 +37,7 @@ class HomeScreen extends GetView<HomeController> {
     return Scaffold(
       backgroundColor: scheme.surface,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             // ── Main Body Switcher ───────────────────────────────────────────
@@ -200,6 +201,8 @@ class HomeScreen extends GetView<HomeController> {
         child: WaterDropNavBar(
           backgroundColor: navBg,
           waterDropColor: AppUi.brandDeep,
+          bottomPadding: 8.0,
+          iconSize: 26.0,
           selectedIndex: current,
           onItemSelected: (index) {
             controller.currentNavIndex.value = index;
