@@ -60,7 +60,7 @@ class VideoDownloaderController extends GetxController
   final isDownloading = false.obs;
   final downloadProgress = 0.0.obs;
 
-  late Box<VideoModel> historyBox;
+  Box<VideoModel>? historyBox;
   final RxList<VideoModel> downloadHistory = <VideoModel>[].obs;
 
   final _social = SocialMediaService();
@@ -136,10 +136,33 @@ class VideoDownloaderController extends GetxController
   void onInit() {
     super.onInit();
     tabController = TabController(length: 2, vsync: this);
-    historyBox = Hive.box<VideoModel>('video_history');
     _loadHistory();
     calculateStorageUsage();
     calculateCacheSize();
+  }
+
+  Future<Box<VideoModel>?> _getHistoryBox() async {
+    if (historyBox != null && historyBox!.isOpen) return historyBox;
+    try {
+      if (Hive.isBoxOpen('video_history')) {
+        historyBox = Hive.box<VideoModel>('video_history');
+      } else {
+        historyBox = await Hive.openBox<VideoModel>('video_history');
+      }
+      return historyBox;
+    } catch (e) {
+      debugPrint('video_history box open error: $e');
+      return null;
+    }
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final box = await _getHistoryBox();
+      if (box != null) {
+        downloadHistory.assignAll(box.values.toList().reversed);
+      }
+    } catch (_) {}
   }
 
   Future<void> calculateStorageUsage() async {
@@ -196,10 +219,6 @@ class VideoDownloaderController extends GetxController
     tabController.dispose();
     textEditingController.dispose();
     super.onClose();
-  }
-
-  void _loadHistory() {
-    downloadHistory.assignAll(historyBox.values.toList().reversed);
   }
 
   Future<void> pasteFromClipboard() async {
@@ -343,8 +362,11 @@ class VideoDownloaderController extends GetxController
           mediaType: mediaTypeString,
           platform: media.platform,
         );
-        await historyBox.add(completed);
-        _loadHistory();
+        final box = await _getHistoryBox();
+        if (box != null) {
+          await box.add(completed);
+        }
+        await _loadHistory();
         clearPreview();
         urlController.value = '';
         textEditingController.clear();
@@ -449,7 +471,10 @@ class VideoDownloaderController extends GetxController
         } catch (_) {}
       }
     }
-    await historyBox.clear();
+    final box = await _getHistoryBox();
+    if (box != null) {
+      await box.clear();
+    }
     downloadHistory.clear();
   }
 
