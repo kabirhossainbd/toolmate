@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
+
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
 
 class DownloaderMusicTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -89,10 +92,10 @@ class DownloaderMusicTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7C4DFF).withValues(alpha: 0.2),
+                  color: _kBlue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.music_note_rounded, color: Color(0xFF7C4DFF), size: 20),
+                child: const Icon(Icons.music_note_rounded, color: _kBlue, size: 20),
               ),
               const SizedBox(width: 10),
               Text(
@@ -127,10 +130,10 @@ class DownloaderMusicTab extends StatelessWidget {
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFF7C4DFF) : const Color(0xFF14141A),
+              color: isSelected ? _kBlue : const Color(0xFF14141A),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: isSelected ? const Color(0xFF7C4DFF) : Colors.white12,
+                color: isSelected ? _kBlue : Colors.white12,
               ),
             ),
             child: Text(
@@ -199,9 +202,7 @@ class DownloaderMusicTab extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-            ),
+            gradient: AppUi.accentGradient(_kBlue),
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 24),
@@ -225,9 +226,9 @@ class DownloaderMusicTab extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF7C4DFF).withValues(alpha: 0.2),
+                  color: _kBlue.withValues(alpha: 0.2),
                 ),
-                child: const Icon(Icons.play_arrow_rounded, color: Color(0xFF7C4DFF), size: 20),
+                child: const Icon(Icons.play_arrow_rounded, color: _kBlue, size: 20),
               ),
             ),
             PopupMenuButton<String>(
@@ -253,22 +254,15 @@ class DownloaderMusicTab extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: GestureDetector(
         onTap: () {
-          controller.currentTab.value = 0; // Switch to Home tab
+          controller.currentTab.value = 0; // Switch to Insert Link tab
         },
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-            ),
+            gradient: AppUi.accentGradient(_kBlue),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF7C4DFF).withValues(alpha: 0.35),
-                blurRadius: 12,
-              ),
-            ],
+            boxShadow: AppUi.softGlow(_kBlue, opacity: 0.35),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

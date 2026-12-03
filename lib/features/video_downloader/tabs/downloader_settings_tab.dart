@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
+import '../../../routes/app_routes.dart';
 import '../video_downloader_controller.dart';
+
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
 
 class DownloaderSettingsTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -43,7 +47,7 @@ class DownloaderSettingsTab extends StatelessWidget {
             children: [
               Obx(() => _buildSwitchTile(
                     icon: Icons.notifications_active_rounded,
-                    iconColor: const Color(0xFF7C4DFF),
+                    iconColor: _kBlue,
                     title: 'Notifications',
                     subtitle: 'Get notified about downloads',
                     value: controller.isNotificationsEnabled.value,
@@ -52,7 +56,7 @@ class DownloaderSettingsTab extends StatelessWidget {
               const Divider(color: Colors.white12, height: 1),
               Obx(() => _buildSwitchTile(
                     icon: Icons.file_download_outlined,
-                    iconColor: const Color(0xFF7C4DFF),
+                    iconColor: _kBlue,
                     title: 'Auto Download',
                     subtitle: 'Start download automatically',
                     value: controller.isAutoDownloadEnabled.value,
@@ -61,7 +65,7 @@ class DownloaderSettingsTab extends StatelessWidget {
               const Divider(color: Colors.white12, height: 1),
               Obx(() => _buildSwitchTile(
                     icon: Icons.palette_rounded,
-                    iconColor: const Color(0xFF7C4DFF),
+                    iconColor: _kBlue,
                     title: 'Dark Mode',
                     subtitle: 'Keep using dark theme',
                     value: controller.isDarkMode.value,
@@ -70,7 +74,7 @@ class DownloaderSettingsTab extends StatelessWidget {
               const Divider(color: Colors.white12, height: 1),
               _buildTile(
                 icon: Icons.language_rounded,
-                iconColor: const Color(0xFF7C4DFF),
+                iconColor: _kBlue,
                 title: 'Language',
                 subtitle: 'Select your language',
                 trailingText: 'English',
@@ -86,7 +90,7 @@ class DownloaderSettingsTab extends StatelessWidget {
             children: [
               _buildTile(
                 icon: Icons.folder_special_rounded,
-                iconColor: const Color(0xFF7C4DFF),
+                iconColor: _kBlue,
                 title: 'Download Location',
                 subtitle: 'Save files to Photos Gallery',
                 onTap: () {},
@@ -94,7 +98,7 @@ class DownloaderSettingsTab extends StatelessWidget {
               const Divider(color: Colors.white12, height: 1),
               Obx(() => _buildTile(
                     icon: Icons.cleaning_services_rounded,
-                    iconColor: const Color(0xFF7C4DFF),
+                    iconColor: _kBlue,
                     title: 'Clear Cache',
                     subtitle: 'Free up storage space',
                     trailingText: '${controller.cacheSizeMB.value} MB',
@@ -105,7 +109,7 @@ class DownloaderSettingsTab extends StatelessWidget {
               const Divider(color: Colors.white12, height: 1),
               _buildTile(
                 icon: Icons.history_rounded,
-                iconColor: const Color(0xFF7C4DFF),
+                iconColor: _kBlue,
                 title: 'Download History',
                 subtitle: 'View your past downloads',
                 onTap: () {
@@ -121,33 +125,19 @@ class DownloaderSettingsTab extends StatelessWidget {
             context,
             children: [
               _buildTile(
-                icon: Icons.verified_user_rounded,
-                iconColor: const Color(0xFF7C4DFF),
-                title: 'Privacy Policy',
-                subtitle: 'Read our privacy policy',
-                onTap: () {},
-              ),
-              const Divider(color: Colors.white12, height: 1),
-              _buildTile(
-                icon: Icons.info_outline_rounded,
-                iconColor: const Color(0xFF7C4DFF),
-                title: 'About Us',
-                subtitle: 'Learn more about Toolmate app',
-                onTap: () {},
-              ),
-              const Divider(color: Colors.white12, height: 1),
-              _buildTile(
-                icon: Icons.mail_outline_rounded,
-                iconColor: const Color(0xFF7C4DFF),
-                title: 'Contact Us',
-                subtitle: 'Get in touch with us',
-                onTap: () {},
+                icon: Icons.person_rounded,
+                iconColor: _kBlue,
+                title: 'Toolmate App Profile & Settings',
+                subtitle: 'Manage user profile and app settings',
+                onTap: () {
+                  Get.toNamed(Routes.userProfile);
+                },
               ),
             ],
           ),
           const SizedBox(height: 20),
 
-          // ── Share App Neon Button ─────────────────────────────────────────
+          // ── Share App Button ─────────────────────────────────────────
           _buildShareAppButton(context),
         ],
       ),
@@ -167,9 +157,7 @@ class DownloaderSettingsTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-              ),
+              gradient: AppUi.accentGradient(_kBlue),
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 28),
@@ -265,7 +253,7 @@ class DownloaderSettingsTab extends StatelessWidget {
       subtitle: Text(subtitle, style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
       trailing: Switch(
         value: value,
-        activeThumbColor: const Color(0xFF7C4DFF),
+        activeThumbColor: _kBlue,
         onChanged: onChanged,
       ),
     );
@@ -282,16 +270,9 @@ class DownloaderSettingsTab extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-          ),
+          gradient: AppUi.accentGradient(_kBlue),
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF7C4DFF).withValues(alpha: 0.35),
-              blurRadius: 12,
-            ),
-          ],
+          boxShadow: AppUi.softGlow(_kBlue, opacity: 0.35),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

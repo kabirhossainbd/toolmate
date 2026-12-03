@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
+import '../../../routes/app_routes.dart';
 import '../social_media_service.dart';
 import '../video_downloader_controller.dart';
 import '../widgets/downloader_progress_dialog.dart';
+
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
 
 class DownloaderHomeTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -61,16 +65,9 @@ class DownloaderHomeTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-              ),
+              gradient: AppUi.accentGradient(_kBlue),
               borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF7C4DFF).withValues(alpha: 0.4),
-                  blurRadius: 10,
-                ),
-              ],
+              boxShadow: AppUi.softGlow(_kBlue, opacity: 0.4),
             ),
             child: const Icon(Icons.download_rounded, color: Colors.white, size: 24),
           ),
@@ -88,7 +85,7 @@ class DownloaderHomeTab extends StatelessWidget {
                     Text(
                       'Downloader',
                       style: openSansBold.copyWith(
-                        color: const Color(0xFF7C4DFF),
+                        color: _kBlue,
                         fontSize: 16,
                       ),
                     ),
@@ -105,7 +102,7 @@ class DownloaderHomeTab extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.settings_outlined, color: Colors.white70),
             onPressed: () {
-              controller.currentTab.value = 3; // Switch to settings
+              Get.toNamed(Routes.userProfile); // Main Toolmate App Settings
             },
           ),
         ],
@@ -125,7 +122,7 @@ class DownloaderHomeTab extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.link_rounded, color: Color(0xFF7C4DFF), size: 22),
+              const Icon(Icons.link_rounded, color: _kBlue, size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -161,9 +158,7 @@ class DownloaderHomeTab extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-                    ),
+                    gradient: AppUi.accentGradient(_kBlue),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -195,11 +190,11 @@ class DownloaderHomeTab extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? const Color(0xFF7C4DFF).withValues(alpha: 0.25)
+                    ? _kBlue.withValues(alpha: 0.25)
                     : const Color(0xFF14141A),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected ? const Color(0xFF7C4DFF) : Colors.white12,
+                  color: isSelected ? _kBlue : Colors.white12,
                 ),
               ),
               child: Text(
@@ -207,7 +202,7 @@ class DownloaderHomeTab extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? const Color(0xFF7C4DFF) : Colors.white70,
+                  color: isSelected ? _kBlue : Colors.white70,
                 ),
               ),
             );
@@ -245,11 +240,11 @@ class DownloaderHomeTab extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       decoration: BoxDecoration(
                         color: isVideo
-                            ? const Color(0xFF7C4DFF).withValues(alpha: 0.2)
+                            ? _kBlue.withValues(alpha: 0.2)
                             : const Color(0xFF1C1C24),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isVideo ? const Color(0xFF7C4DFF) : Colors.white12,
+                          color: isVideo ? _kBlue : Colors.white12,
                           width: isVideo ? 1.5 : 1,
                         ),
                       ),
@@ -258,7 +253,7 @@ class DownloaderHomeTab extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF7C4DFF),
+                              color: _kBlue,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 16),
@@ -272,7 +267,7 @@ class DownloaderHomeTab extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isVideo ? const Color(0xFF7C4DFF) : Colors.white12,
+                              color: isVideo ? _kBlue : Colors.white12,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
@@ -295,11 +290,11 @@ class DownloaderHomeTab extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       decoration: BoxDecoration(
                         color: !isVideo
-                            ? const Color(0xFF7C4DFF).withValues(alpha: 0.2)
+                            ? _kBlue.withValues(alpha: 0.2)
                             : const Color(0xFF1C1C24),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: !isVideo ? const Color(0xFF7C4DFF) : Colors.white12,
+                          color: !isVideo ? _kBlue : Colors.white12,
                           width: !isVideo ? 1.5 : 1,
                         ),
                       ),
@@ -308,7 +303,7 @@ class DownloaderHomeTab extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF7C4DFF),
+                              color: _kBlue,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Icon(Icons.audiotrack_rounded, color: Colors.white, size: 16),
@@ -322,7 +317,7 @@ class DownloaderHomeTab extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: !isVideo ? const Color(0xFF7C4DFF) : Colors.white12,
+                              color: !isVideo ? _kBlue : Colors.white12,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
@@ -395,11 +390,11 @@ class DownloaderHomeTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF7C4DFF).withValues(alpha: 0.15)
+                          ? _kBlue.withValues(alpha: 0.15)
                           : const Color(0xFF1C1C24),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isSelected ? const Color(0xFF7C4DFF) : Colors.white.withValues(alpha: 0.05),
+                        color: isSelected ? _kBlue : Colors.white.withValues(alpha: 0.05),
                       ),
                     ),
                     child: Row(
@@ -417,7 +412,7 @@ class DownloaderHomeTab extends StatelessWidget {
                           isSelected
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          color: isSelected ? const Color(0xFF7C4DFF) : Colors.white38,
+                          color: isSelected ? _kBlue : Colors.white38,
                           size: 20,
                         ),
                       ],
@@ -467,14 +462,12 @@ class DownloaderHomeTab extends StatelessWidget {
                 ? LinearGradient(
                     colors: [Colors.grey.shade800, Colors.grey.shade700],
                   )
-                : const LinearGradient(
-                    colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-                  ),
+                : AppUi.accentGradient(_kBlue),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               if (hasUrl)
                 BoxShadow(
-                  color: const Color(0xFF7C4DFF).withValues(alpha: 0.4),
+                  color: _kBlue.withValues(alpha: 0.4),
                   blurRadius: 16,
                   spreadRadius: 2,
                 ),
@@ -547,13 +540,13 @@ class DownloaderHomeTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF7C4DFF).withValues(alpha: 0.2),
+              color: _kBlue.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF7C4DFF)),
+              border: Border.all(color: _kBlue),
             ),
             child: const Text(
               'Learn More',
-              style: TextStyle(color: Color(0xFF7C4DFF), fontSize: 11, fontWeight: FontWeight.bold),
+              style: TextStyle(color: _kBlue, fontSize: 11, fontWeight: FontWeight.bold),
             ),
           ),
         ],

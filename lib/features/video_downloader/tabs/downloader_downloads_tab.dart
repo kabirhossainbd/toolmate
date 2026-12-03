@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
+
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
 
 class DownloaderDownloadsTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -83,10 +86,10 @@ class DownloaderDownloadsTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7C4DFF).withValues(alpha: 0.2),
+                  color: _kBlue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.download_done_rounded, color: Color(0xFF7C4DFF), size: 20),
+                child: const Icon(Icons.download_done_rounded, color: _kBlue, size: 20),
               ),
               const SizedBox(width: 10),
               Text(
@@ -141,12 +144,10 @@ class DownloaderDownloadsTab extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? const Color(0xFF7C4DFF)
-                      : const Color(0xFF14141A),
+                  color: isSelected ? _kBlue : const Color(0xFF14141A),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isSelected ? const Color(0xFF7C4DFF) : Colors.white12,
+                    color: isSelected ? _kBlue : Colors.white12,
                   ),
                 ),
                 child: Row(
@@ -203,10 +204,8 @@ class DownloaderDownloadsTab extends StatelessWidget {
                     ? Container(
                         width: 56,
                         height: 56,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF7C4DFF), Color(0xFF651FFF)],
-                          ),
+                        decoration: BoxDecoration(
+                          gradient: AppUi.accentGradient(_kBlue),
                         ),
                         child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 28),
                       )
@@ -250,7 +249,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
                       child: const LinearProgressIndicator(
                         value: 1.0,
                         backgroundColor: Colors.white12,
-                        color: Color(0xFF7C4DFF),
+                        color: _kBlue,
                         minHeight: 5,
                       ),
                     ),
@@ -298,10 +297,10 @@ class DownloaderDownloadsTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF7C4DFF).withValues(alpha: 0.2),
+                color: _kBlue.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.folder_rounded, color: Color(0xFF7C4DFF), size: 22),
+              child: const Icon(Icons.folder_rounded, color: _kBlue, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -331,7 +330,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
                     value: percent > 0 ? percent : 0.02,
                     strokeWidth: 4,
                     backgroundColor: Colors.white12,
-                    color: const Color(0xFF7C4DFF),
+                    color: _kBlue,
                   ),
                   Text(
                     '${(percent * 100).toStringAsFixed(1)}%',

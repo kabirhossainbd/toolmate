@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
+
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
 
 /// Shows real-time motion downloading dialog.
 void showDownloadingDialog(BuildContext context, VideoDownloaderController controller) {
@@ -39,7 +42,7 @@ void showDownloadingDialog(BuildContext context, VideoDownloaderController contr
                         value: progress > 0 ? progress : null,
                         strokeWidth: 10,
                         backgroundColor: Colors.white10,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF7C4DFF)),
+                        valueColor: const AlwaysStoppedAnimation<Color>(_kBlue),
                       ),
                     ),
                     Column(
@@ -47,7 +50,7 @@ void showDownloadingDialog(BuildContext context, VideoDownloaderController contr
                       children: [
                         const Icon(
                           Icons.arrow_downward_rounded,
-                          color: Color(0xFF7C4DFF),
+                          color: _kBlue,
                           size: 28,
                         ),
                         const SizedBox(height: 4),
@@ -82,7 +85,7 @@ void showDownloadingDialog(BuildContext context, VideoDownloaderController contr
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.video_library_rounded, color: Color(0xFF7C4DFF), size: 16),
+                    const Icon(Icons.video_library_rounded, color: _kBlue, size: 16),
                     const SizedBox(width: 8),
                     Text(
                       'Video Size: ${(progress * 12.5).toStringAsFixed(1)} MB',
@@ -174,12 +177,12 @@ void showDownloadCompleteDialog(BuildContext context, VideoDownloaderController 
               width: double.infinity,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C4DFF),
+                  backgroundColor: _kBlue,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  shadowColor: const Color(0xFF7C4DFF).withValues(alpha: 0.5),
+                  shadowColor: _kBlue.withValues(alpha: 0.5),
                   elevation: 6,
                 ),
                 icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
