@@ -1,7 +1,35 @@
 import 'package:dio/dio.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
-enum MediaKind { video, image, gif }
+enum MediaKind { video, image, gif, audio }
+
+/// Represents a specific stream/quality option (e.g. 1080p, 720p, MP3 Audio).
+class StreamOption {
+  final String qualityLabel;
+  final String container;
+  final String url;
+  final int? sizeBytes;
+  final int bitrate;
+  final bool isAudioOnly;
+
+  const StreamOption({
+    required this.qualityLabel,
+    required this.container,
+    required this.url,
+    this.sizeBytes,
+    this.bitrate = 0,
+    this.isAudioOnly = false,
+  });
+
+  String get formattedSize {
+    if (sizeBytes == null || sizeBytes! <= 0) return '';
+    final mb = sizeBytes! / (1024 * 1024);
+    if (mb >= 1024) {
+      return '${(mb / 1024).toStringAsFixed(1)} GB';
+    }
+    return '${mb.toStringAsFixed(1)} MB';
+  }
+}
 
 class ResolvedMedia {
   final String sourceUrl;
@@ -11,8 +39,9 @@ class ResolvedMedia {
   final String filename;
   final MediaKind kind;
   final String platform;
+  final List<StreamOption> streams;
 
-  const ResolvedMedia({
+  ResolvedMedia({
     required this.sourceUrl,
     required this.downloadUrl,
     required this.title,
@@ -20,9 +49,40 @@ class ResolvedMedia {
     required this.filename,
     required this.kind,
     required this.platform,
-  });
+    List<StreamOption> streams = const [],
+  }) : streams = streams.isNotEmpty
+            ? streams
+            : (kind == MediaKind.video
+                ? [
+                    StreamOption(
+                      qualityLabel: '1080p (Full HD)',
+                      container: 'mp4',
+                      url: downloadUrl,
+                      isAudioOnly: false,
+                    ),
+                    StreamOption(
+                      qualityLabel: '720p (HD)',
+                      container: 'mp4',
+                      url: downloadUrl,
+                      isAudioOnly: false,
+                    ),
+                    StreamOption(
+                      qualityLabel: '480p (SD)',
+                      container: 'mp4',
+                      url: downloadUrl,
+                      isAudioOnly: false,
+                    ),
+                    StreamOption(
+                      qualityLabel: 'Audio Track (MP3 / M4A)',
+                      container: 'm4a',
+                      url: downloadUrl,
+                      isAudioOnly: true,
+                    ),
+                  ]
+                : const []);
 
   bool get isImageLike => kind == MediaKind.image || kind == MediaKind.gif;
+  bool get isAudio => kind == MediaKind.audio;
 }
 
 class MediaResolveResult {
@@ -205,6 +265,19 @@ class SocialMediaService {
     return _kindFromPath(filename.toLowerCase());
   }
 
+  String _formatQualityLabel(VideoQuality q) {
+    final name = q.name.toLowerCase();
+    if (name.contains('2160') || name.contains('4k')) return '2160p (4K Ultra HD)';
+    if (name.contains('1440') || name.contains('2k')) return '1440p (2K QHD)';
+    if (name.contains('1080')) return '1080p (Full HD)';
+    if (name.contains('720')) return '720p (HD)';
+    if (name.contains('480')) return '480p (SD)';
+    if (name.contains('360')) return '360p (SD)';
+    if (name.contains('240')) return '240p';
+    if (name.contains('144')) return '144p';
+    return q.name;
+  }
+
   Future<MediaResolveResult> _resolveYouTube(String url) async {
     final yt = YoutubeExplode();
     try {
@@ -217,25 +290,87 @@ class SocialMediaService {
           YoutubeApiClient.androidSdkless,
         ],
       );
-      final muxed = manifest.muxed;
-      if (muxed.isEmpty) {
-        return const MediaResolveResult(items: []);
+
+      final streams = <StreamOption>[];
+      final addedQualities = <String>{};
+
+      // Muxed streams (Video + Audio combined)
+      for (final s in manifest.muxed) {
+        final qLabel = _formatQualityLabel(s.videoQuality);
+        if (!addedQualities.contains(qLabel)) {
+          addedQualities.add(qLabel);
+          streams.add(
+            StreamOption(
+              qualityLabel: qLabel,
+              container: s.container.name,
+              url: s.url.toString(),
+              sizeBytes: s.size.totalBytes,
+              bitrate: s.bitrate.bitsPerSecond,
+              isAudioOnly: false,
+            ),
+          );
+        }
       }
-      final stream = muxed.withHighestBitrate();
+
+      // High res video streams (1080p, 1440p 2K, 2160p 4K, 720p, 480p)
+      for (final s in manifest.videoOnly) {
+        final qLabel = _formatQualityLabel(s.videoQuality);
+        if (!addedQualities.contains(qLabel)) {
+          addedQualities.add(qLabel);
+          streams.add(
+            StreamOption(
+              qualityLabel: qLabel,
+              container: s.container.name,
+              url: s.url.toString(),
+              sizeBytes: s.size.totalBytes,
+              bitrate: s.bitrate.bitsPerSecond,
+              isAudioOnly: false,
+            ),
+          );
+        }
+      }
+
+      // Audio streams (Audio M4A / MP3)
+      final audioStreams = manifest.audioOnly;
+      if (audioStreams.isNotEmpty) {
+        final bestAudio = audioStreams.withHighestBitrate();
+        final kbits = (bestAudio.bitrate.bitsPerSecond / 1000).round();
+        streams.add(
+          StreamOption(
+            qualityLabel: 'Audio Track (${kbits}kbps M4A)',
+            container: 'm4a',
+            url: bestAudio.url.toString(),
+            sizeBytes: bestAudio.size.totalBytes,
+            bitrate: bestAudio.bitrate.bitsPerSecond,
+            isAudioOnly: true,
+          ),
+        );
+      }
+
+      final defaultStream = streams.isNotEmpty
+          ? streams.first
+          : StreamOption(
+              qualityLabel: 'Best Quality',
+              container: 'mp4',
+              url: manifest.muxed.withHighestBitrate().url.toString(),
+            );
+
       final thumb = video.thumbnails.highResUrl.isNotEmpty
           ? video.thumbnails.highResUrl
           : video.thumbnails.mediumResUrl;
       final safeTitle = video.title.replaceAll(RegExp(r'[^\w\s-]'), '').trim();
+
       return MediaResolveResult(
         items: [
           ResolvedMedia(
             sourceUrl: url,
-            downloadUrl: stream.url.toString(),
+            downloadUrl: defaultStream.url,
             title: video.title,
             thumbnailUrl: thumb,
-            filename: '${safeTitle.isEmpty ? 'youtube' : safeTitle}.mp4',
-            kind: MediaKind.video,
+            filename: '${safeTitle.isEmpty ? 'youtube' : safeTitle}.${defaultStream.container}',
+            kind: defaultStream.isAudioOnly ? MediaKind.audio : MediaKind.video,
             platform: 'YouTube',
+            streams: streams,
           ),
         ],
       );

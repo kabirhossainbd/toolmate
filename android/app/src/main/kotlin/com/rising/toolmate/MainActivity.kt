@@ -16,12 +16,48 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : FlutterActivity() {
     private val channelName = "toolmate/app_info"
+    private val shareChannelName = "toolmate/share_intent"
+
+    private var initialSharedUrl: String? = null
+    private var shareMethodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Kill leftover FGS BEFORE the UI FlutterEngine starts.
         stopLeftoverBackgroundEngine()
+        handleIntent(intent)
         // Never restore a dead Flutter instance from a process kept alive by NLS.
         super.onCreate(null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+        val url = initialSharedUrl
+        if (url != null && shareMethodChannel != null) {
+            shareMethodChannel?.invokeMethod("onSharedUrlReceived", url)
+        }
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        val type = intent.type
+        if (Intent.ACTION_SEND == action && type != null && type.startsWith("text/")) {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!sharedText.isNullOrBlank()) {
+                initialSharedUrl = extractUrl(sharedText) ?: sharedText
+            }
+        }
+    }
+
+    private fun extractUrl(text: String): String? {
+        val pattern = java.util.regex.Pattern.compile("https?://\\S+")
+        val matcher = pattern.matcher(text)
+        return if (matcher.find()) {
+            matcher.group(0)
+        } else {
+            null
+        }
     }
 
     override fun shouldDestroyEngineWithHost(): Boolean = true
@@ -41,6 +77,21 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        shareMethodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
+        shareMethodChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getInitialSharedUrl" -> {
+                    val url = initialSharedUrl
+                    result.success(url)
+                }
+                "clearSharedUrl" -> {
+                    initialSharedUrl = null
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private fun stopLeftoverBackgroundEngine() {

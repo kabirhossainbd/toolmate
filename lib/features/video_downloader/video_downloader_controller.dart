@@ -9,6 +9,7 @@ import 'package:gallery_saver_plus/gallery_saver.dart';
 import 'package:share_plus/share_plus.dart';
 import 'video_model.dart';
 import 'video_player_screen.dart';
+import 'audio_player_screen.dart';
 import 'image_viewer_screen.dart';
 import 'social_media_service.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -25,6 +26,9 @@ class VideoDownloaderController extends GetxController
 
   /// Currently selected item for save preview.
   final Rxn<ResolvedMedia> selectedMedia = Rxn<ResolvedMedia>();
+
+  /// Currently selected stream quality (e.g. 1080p, 720p, MP3 audio).
+  final Rxn<StreamOption> selectedStream = Rxn<StreamOption>();
 
   final isFetching = false.obs;
   final isDownloading = false.obs;
@@ -51,6 +55,55 @@ class VideoDownloaderController extends GetxController
     }
     final platform = _social.detectPlatform(trimmed);
     detectedPlatformIndex.value = supportedPlatforms.indexOf(platform);
+  }
+
+  /// Handles incoming shared URL from Android Share Intent.
+  void handleSharedUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+    textEditingController.text = trimmed;
+    urlController.value = trimmed;
+    updatePlatformFromUrl(trimmed);
+    fetchVideoInfo(trimmed);
+  }
+
+  /// Directly downloads a video URL in 720p HD quality when triggered from Share menu.
+  Future<void> downloadDirect720p(String url) async {
+    final parsedUri = Uri.tryParse(url.trim());
+    if (url.trim().isEmpty || parsedUri == null || !parsedUri.hasScheme) {
+      Get.snackbar('Error', 'Please enter a valid URL');
+      return;
+    }
+
+    Get.snackbar('Quick Download', 'Fetching 720p video info...',
+        duration: const Duration(seconds: 2));
+
+    try {
+      final result = await _social.resolve(url.trim());
+      if (!result.isSuccess || result.items.isEmpty) {
+        Get.snackbar('Error', result.error ?? 'Failed to fetch media');
+        return;
+      }
+
+      final media = result.items.first;
+      selectMedia(media);
+
+      // Find 720p stream if available, otherwise pick best video stream
+      StreamOption? stream720p;
+      if (media.streams.isNotEmpty) {
+        stream720p = media.streams.firstWhere(
+          (s) => !s.isAudioOnly && s.qualityLabel.contains('720'),
+          orElse: () => media.streams.firstWhere(
+            (s) => !s.isAudioOnly,
+            orElse: () => media.streams.first,
+          ),
+        );
+      }
+
+      await downloadVideo(customStream: stream720p);
+    } catch (e) {
+      Get.snackbar('Error', 'Failed to complete quick download.');
+    }
   }
 
   @override
@@ -86,11 +139,17 @@ class VideoDownloaderController extends GetxController
   void clearPreview() {
     currentVideo.value = null;
     selectedMedia.value = null;
+    selectedStream.value = null;
     resolvedItems.clear();
   }
 
   void selectMedia(ResolvedMedia media) {
     selectedMedia.value = media;
+    if (media.streams.isNotEmpty) {
+      selectedStream.value = media.streams.first;
+    } else {
+      selectedStream.value = null;
+    }
     currentVideo.value = VideoModel(
       url: media.sourceUrl,
       title: media.title,
@@ -139,10 +198,15 @@ class VideoDownloaderController extends GetxController
     }
   }
 
-  Future<void> downloadVideo() async {
+  Future<void> downloadVideo({StreamOption? customStream}) async {
     final media = selectedMedia.value;
     if (media == null) return;
     if (!(await _requestPermissions())) return;
+
+    final activeStream = customStream ?? selectedStream.value;
+    final downloadUrl = activeStream?.url ?? media.downloadUrl;
+    final isAudio = activeStream?.isAudioOnly ?? media.isAudio;
+    final container = activeStream?.container ?? (isAudio ? 'm4a' : 'mp4');
 
     isDownloading.value = true;
     downloadProgress.value = 0.0;
@@ -157,14 +221,13 @@ class VideoDownloaderController extends GetxController
           .replaceAll(RegExp(r'[^\w.\-]'), '_')
           .replaceAll(RegExp(r'_+'), '_');
       final stamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = safeName.contains('.')
-          ? '${safeName.split('.').first}_$stamp.${safeName.split('.').last}'
-          : '${safeName}_$stamp.${media.kind == MediaKind.video ? 'mp4' : 'jpg'}';
+      final baseName = safeName.contains('.') ? safeName.split('.').first : safeName;
+      final fileName = '${baseName}_$stamp.$container';
       final savePath = '${mediaDir.path}/$fileName';
 
       final dlDio = dio.Dio();
       await dlDio.download(
-        media.downloadUrl,
+        downloadUrl,
         savePath,
         onReceiveProgress: (received, total) {
           if (total != -1) downloadProgress.value = received / total;
@@ -184,18 +247,23 @@ class VideoDownloaderController extends GetxController
       bool? saved;
       if (media.kind == MediaKind.image || media.kind == MediaKind.gif) {
         saved = await GallerySaver.saveImage(savePath, albumName: 'ToolMate');
-      } else {
+      } else if (!isAudio) {
         saved = await GallerySaver.saveVideo(savePath, albumName: 'ToolMate');
+      } else {
+        saved = true;
       }
 
       if (saved == true) {
+        final mediaTypeString = isAudio ? 'audio' : media.kind.name;
         final completed = VideoModel(
           url: media.sourceUrl,
-          title: media.title,
+          title: activeStream != null
+              ? '${media.title} [${activeStream.qualityLabel}]'
+              : media.title,
           thumbnailUrl: media.thumbnailUrl,
           savePath: savePath,
           downloadDate: DateTime.now(),
-          mediaType: media.kind.name,
+          mediaType: mediaTypeString,
           platform: media.platform,
         );
         await historyBox.add(completed);
@@ -204,10 +272,9 @@ class VideoDownloaderController extends GetxController
         urlController.value = '';
         textEditingController.clear();
         tabController.animateTo(1);
-        // Open play / view right after save.
         openMedia(completed);
       } else {
-        Get.snackbar('Error', 'Failed to save media to gallery.');
+        Get.snackbar('Error', 'Failed to save media.');
       }
     } catch (e) {
       Get.log('Download error: $e');
@@ -258,6 +325,22 @@ class VideoDownloaderController extends GetxController
 
     if (video.isImage) {
       Get.to(() => ImageViewerScreen(media: video));
+      return;
+    }
+
+    if (video.mediaType == 'audio' ||
+        video.savePath.endsWith('.m4a') ||
+        video.savePath.endsWith('.mp3')) {
+      final audioTracks = downloadHistory
+          .where((v) =>
+              v.mediaType == 'audio' ||
+              v.savePath.endsWith('.m4a') ||
+              v.savePath.endsWith('.mp3'))
+          .toList();
+      Get.to(() => AudioPlayerScreen(
+            audio: video,
+            playlist: audioTracks.isNotEmpty ? audioTracks : [video],
+          ));
       return;
     }
 

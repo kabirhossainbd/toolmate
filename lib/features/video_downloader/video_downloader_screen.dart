@@ -424,6 +424,40 @@ class _InsertLinkTab extends StatelessWidget {
                                 style: TextStyle(
                                     color: subtitleColor, fontSize: 12)),
                             const SizedBox(height: 12),
+                            if (!isImage && selected != null) ...[
+                              GestureDetector(
+                                onTap: () => _showQualityBottomSheet(context, controller),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: _kBlue.withValues(alpha: isDark ? 0.22 : 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _kBlue, width: 1.2),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.tune_rounded, color: _kBlue, size: 20),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Obx(() => Text(
+                                              'Quality: ${controller.selectedStream.value?.qualityLabel ?? (selected.streams.isNotEmpty ? selected.streams.first.qualityLabel : "Select Quality")}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                                color: isDark ? Colors.white : _kBlue,
+                                              ),
+                                            )),
+                                      ),
+                                      const Icon(Icons.keyboard_arrow_down_rounded, color: _kBlue),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
                             Row(
                               children: [
                                 Expanded(
@@ -451,7 +485,12 @@ class _InsertLinkTab extends StatelessWidget {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: GestureDetector(
-                                    onTap: controller.downloadVideo,
+                                    onTap: () {
+                                      if (!isImage && controller.selectedStream.value == null && selected != null && selected.streams.isNotEmpty) {
+                                        controller.selectedStream.value = selected.streams.first;
+                                      }
+                                      controller.downloadVideo();
+                                    },
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
                                           vertical: 12),
@@ -464,7 +503,9 @@ class _InsertLinkTab extends StatelessWidget {
                                         child: Text(
                                             isImage
                                                 ? 'Save Image'
-                                                : 'Save to Gallery',
+                                                : (controller.selectedStream.value?.isAudioOnly == true
+                                                    ? 'Save Audio Track'
+                                                    : 'Save to Gallery'),
                                             style: const TextStyle(
                                                 color: Colors.white,
                                                 fontWeight:
@@ -1098,10 +1139,18 @@ class _VideoListItem extends StatelessWidget {
     final dividerColor = isDark ? Colors.white24 : Colors.grey.shade300;
     final iconMenuColor = isDark ? Colors.grey.shade400 : Colors.black54;
 
+    final isAudio = video.mediaType == 'audio' ||
+        video.savePath.endsWith('.m4a') ||
+        video.savePath.endsWith('.mp3');
+
     final fileSize = controller.getFileSize(video.savePath);
-    final fileName = video.title.length > 30
-        ? '${video.title.substring(0, 30)}...'
-        : video.title;
+    final cleanTitle = video.title
+        .replaceAll(RegExp(r'\s*\[.*?\]'), '')
+        .replaceAll(RegExp(r'\s*\(.*?\)$'), '')
+        .trim();
+    final fileName = cleanTitle.length > 30
+        ? '${cleanTitle.substring(0, 30)}...'
+        : cleanTitle;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1118,29 +1167,59 @@ class _VideoListItem extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
-        children: [
-          // Thumbnail / play icon
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Stack(
-              alignment: Alignment.center,
               children: [
-                _listThumb(video),
-                Container(
-                  width: 72,
-                  height: 52,
-                  color: Colors.black26,
-                  child: Icon(
-                      video.isImage
-                          ? Icons.image_outlined
-                          : Icons.play_circle_outline_rounded,
-                      color: Colors.white,
-                      size: 28),
+                // Thumbnail / play icon / audio badge
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: isAudio
+                      ? Container(
+                          width: 72,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF2196F3), Color(0xFF1565C0)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.audiotrack_rounded,
+                                  color: Colors.white, size: 20),
+                              SizedBox(height: 2),
+                              Text(
+                                'AUDIO',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            _listThumb(video),
+                            Container(
+                              width: 72,
+                              height: 52,
+                              color: Colors.black26,
+                              child: Icon(
+                                  video.isImage
+                                      ? Icons.image_outlined
+                                      : Icons.play_circle_outline_rounded,
+                                  color: Colors.white,
+                                  size: 28),
+                            ),
+                          ],
+                        ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
+                const SizedBox(width: 12),
 
           // Title + size + actions
           Expanded(
@@ -1333,6 +1412,225 @@ class _HowToStep extends StatelessWidget {
       ],
     );
   }
+}
+
+// ─── Quality Selection BottomSheet ───────────────────────────────────────────
+class _QualityItemTile extends StatelessWidget {
+  final StreamOption stream;
+  final bool isSelected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _QualityItemTile({
+    required this.stream,
+    required this.isSelected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? _kBlue.withValues(alpha: isDark ? 0.25 : 0.1)
+              : (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected
+                ? _kBlue
+                : (isDark ? Colors.white12 : Colors.grey.shade300),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              stream.isAudioOnly
+                  ? Icons.audiotrack_rounded
+                  : Icons.video_collection_rounded,
+              color: isSelected
+                  ? _kBlue
+                  : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              size: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    stream.qualityLabel,
+                    style: TextStyle(
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.w600,
+                      fontSize: 14,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                  Text(
+                    '${stream.container.toUpperCase()}${stream.formattedSize.isNotEmpty ? " • ${stream.formattedSize}" : ""}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              isSelected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: isSelected
+                  ? _kBlue
+                  : (isDark ? Colors.grey.shade600 : Colors.grey.shade400),
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void _showQualityBottomSheet(
+    BuildContext context, VideoDownloaderController controller) {
+  final media = controller.selectedMedia.value;
+  if (media == null) return;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final bg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: bg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (context) {
+      return Obx(() {
+        final streams = media.streams;
+        final selected = controller.selectedStream.value;
+
+        final videoStreams = streams.where((s) => !s.isAudioOnly).toList();
+        final audioStreams = streams.where((s) => s.isAudioOnly).toList();
+
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(Icons.downloading_rounded, color: _kBlue),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Select Download Quality',
+                      style: openSansBold.copyWith(
+                        fontSize: 16,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (videoStreams.isNotEmpty) ...[
+                  Text(
+                    '🎥 Video Format & Resolution',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color:
+                          isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ...videoStreams.map((st) {
+                    final isSel = selected == st;
+                    return _QualityItemTile(
+                      stream: st,
+                      isSelected: isSel,
+                      isDark: isDark,
+                      onTap: () => controller.selectedStream.value = st,
+                    );
+                  }),
+                  const SizedBox(height: 16),
+                ],
+                if (audioStreams.isNotEmpty) ...[
+                  Text(
+                    '🎵 Audio Extract (MP3 / M4A)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color:
+                          isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ...audioStreams.map((st) {
+                    final isSel = selected == st;
+                    return _QualityItemTile(
+                      stream: st,
+                      isSelected: isSel,
+                      isDark: isDark,
+                      onTap: () => controller.selectedStream.value = st,
+                    );
+                  }),
+                  const SizedBox(height: 16),
+                ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _kBlue,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.download_rounded,
+                        color: Colors.white),
+                    label: Text(
+                      selected?.isAudioOnly == true
+                          ? 'Download Audio Track'
+                          : 'Download (${selected?.qualityLabel ?? "Selected Quality"})',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      controller.downloadVideo();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      });
+    },
+  );
 }
 
 class _BottomSheetOption extends StatelessWidget {

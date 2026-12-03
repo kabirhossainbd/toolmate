@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/hive_bootstrap.dart';
+import 'core/services/share_intent_service.dart';
 import 'core/settings/app_settings_controller.dart';
 import 'core/settings/app_translations.dart';
 import 'core/theme.dart';
@@ -31,6 +32,7 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      ShareIntentService.init();
       unawaited(_bootHive());
     });
   }
