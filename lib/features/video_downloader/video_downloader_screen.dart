@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:water_drop_nav_bar/water_drop_nav_bar.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/style.dart';
@@ -39,7 +40,7 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
               }),
             ),
 
-            // ── Toolmate Glassmorphism 3-Tab Bottom Navigation Bar ───────────
+            // ── Water Drop Liquid Navigation Bar ──────────────────────────────
             _buildBottomNavigationBar(context),
           ],
         ),
@@ -96,66 +97,35 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
 
   Widget _buildBottomNavigationBar(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final navBg = isDark ? const Color(0xFF14141A) : Colors.white;
-    final borderCol = isDark ? Colors.white12 : Colors.grey.shade200;
+    final navBg = isDark ? const Color(0xFF141923) : Colors.white;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: navBg,
-        border: Border(
-          top: BorderSide(color: borderCol),
-        ),
-      ),
-      child: Obx(() {
-        final current = controller.currentTab.value;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(0, Icons.link_rounded, 'Insert Link', current, isDark),
-            _buildNavItem(1, Icons.download_rounded, 'Downloads', current, isDark),
-            _buildNavItem(2, Icons.music_note_rounded, 'Music', current, isDark),
+    return Obx(() {
+      final current = controller.currentTab.value;
+      return ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: WaterDropNavBar(
+          backgroundColor: navBg,
+          waterDropColor: _kBlue,
+          selectedIndex: current,
+          onItemSelected: (index) {
+            controller.currentTab.value = index;
+          },
+          barItems: [
+            BarItem(
+              filledIcon: Icons.link_rounded,
+              outlinedIcon: Icons.link_outlined,
+            ),
+            BarItem(
+              filledIcon: Icons.file_download_rounded,
+              outlinedIcon: Icons.file_download_outlined,
+            ),
+            BarItem(
+              filledIcon: Icons.queue_music_rounded,
+              outlinedIcon: Icons.queue_music_outlined,
+            ),
           ],
-        );
-      }),
-    );
-  }
-
-  Widget _buildNavItem(int index, IconData icon, String label, int currentTab, bool isDark) {
-    final isSelected = index == currentTab;
-    final unselectedColor = isDark ? Colors.white38 : Colors.grey.shade500;
-
-    return GestureDetector(
-      onTap: () => controller.currentTab.value = index,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: isSelected ? _kBlue : unselectedColor,
-            size: 22,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected ? _kBlue : unselectedColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 3,
-            width: isSelected ? 24 : 0,
-            decoration: BoxDecoration(
-              color: _kBlue,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 }

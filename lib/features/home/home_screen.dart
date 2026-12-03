@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
+import 'package:water_drop_nav_bar/water_drop_nav_bar.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/constants/app_constants.dart';
@@ -56,7 +57,7 @@ class HomeScreen extends GetView<HomeController> {
               }),
             ),
 
-            // ── Glassmorphism 4-Tab Bottom Navigation Bar ───────────────────
+            // ── Water Drop Liquid Bottom Navigation Bar ─────────────────────
             _buildBottomNavigationBar(context),
           ],
         ),
@@ -189,70 +190,41 @@ class HomeScreen extends GetView<HomeController> {
   }
 
   Widget _buildBottomNavigationBar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final navBg = isDark ? const Color(0xFF141923) : Colors.white;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF14141A) : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: scheme.outline.withValues(alpha: isDark ? 0.12 : 0.08),
-          ),
-        ),
-      ),
-      child: Obx(() {
-        final current = controller.currentNavIndex.value;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(0, Icons.home_rounded, 'Home', current, scheme, isDark),
-            _buildNavItem(1, Icons.download_rounded, 'Downloader', current, scheme, isDark),
-            _buildNavItem(2, Icons.music_note_rounded, 'Music', current, scheme, isDark),
-            _buildNavItem(3, Icons.settings_rounded, 'Settings', current, scheme, isDark),
+    return Obx(() {
+      final current = controller.currentNavIndex.value;
+      return ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: WaterDropNavBar(
+          backgroundColor: navBg,
+          waterDropColor: AppUi.brandDeep,
+          selectedIndex: current,
+          onItemSelected: (index) {
+            controller.currentNavIndex.value = index;
+          },
+          barItems: [
+            BarItem(
+              filledIcon: Icons.home_rounded,
+              outlinedIcon: Icons.home_outlined,
+            ),
+            BarItem(
+              filledIcon: Icons.file_download_rounded,
+              outlinedIcon: Icons.file_download_outlined,
+            ),
+            BarItem(
+              filledIcon: Icons.queue_music_rounded,
+              outlinedIcon: Icons.queue_music_outlined,
+            ),
+            BarItem(
+              filledIcon: Icons.settings_rounded,
+              outlinedIcon: Icons.settings_outlined,
+            ),
           ],
-        );
-      }),
-    );
-  }
-
-  Widget _buildNavItem(int index, IconData icon, String label, int currentTab, ColorScheme scheme, bool isDark) {
-    final isSelected = index == currentTab;
-    final unselectedColor = isDark ? Colors.white38 : Colors.grey.shade500;
-
-    return GestureDetector(
-      onTap: () => controller.currentNavIndex.value = index,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: isSelected ? scheme.primary : unselectedColor,
-            size: 22,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected ? scheme.primary : unselectedColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 3,
-            width: isSelected ? 20 : 0,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 }
 
