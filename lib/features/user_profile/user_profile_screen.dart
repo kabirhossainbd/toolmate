@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/app_ui.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/style.dart';
+import '../../routes/app_routes.dart';
 import '../video_downloader/video_downloader_controller.dart';
 import 'user_profile_controller.dart';
 
@@ -190,7 +192,7 @@ class UserProfileScreen extends GetView<UserProfileController> {
                     const SizedBox(height: 24),
 
                     // Profile Info Card
-                    _SectionLabel(label: 'Personal Info'),
+                    const _SectionLabel(label: 'Personal Info'),
                     const SizedBox(height: 10),
                     _ProfileInfoCard(
                       name: profile.name,
@@ -220,10 +222,10 @@ class UserProfileScreen extends GetView<UserProfileController> {
 
                     const SizedBox(height: 24),
 
-                    // Appearance Section
-                    _SectionLabel(label: 'appearance'.tr),
+                    // Downloader & App Preferences Section
+                    const _SectionLabel(label: 'App & Downloader Preferences'),
                     const SizedBox(height: 10),
-                    const _ThemePickerCard()
+                    const _DownloaderSettingsCard()
                         .animate()
                         .fade(duration: 400.ms, delay: 300.ms)
                         .slideY(
@@ -232,8 +234,13 @@ class UserProfileScreen extends GetView<UserProfileController> {
                           duration: 400.ms,
                           delay: 300.ms,
                         ),
-                    const SizedBox(height: 12),
-                    const _LanguagePickerCard()
+
+                    const SizedBox(height: 24),
+
+                    // Appearance Section
+                    _SectionLabel(label: 'appearance'.tr),
+                    const SizedBox(height: 10),
+                    const _ThemePickerCard()
                         .animate()
                         .fade(duration: 400.ms, delay: 360.ms)
                         .slideY(
@@ -242,19 +249,43 @@ class UserProfileScreen extends GetView<UserProfileController> {
                           duration: 400.ms,
                           delay: 360.ms,
                         ),
-                    const SizedBox(height: 24),
-
-                    // Downloader Settings Section
-                    const _SectionLabel(label: 'Downloader Settings'),
-                    const SizedBox(height: 10),
-                    const _DownloaderSettingsCard()
+                    const SizedBox(height: 12),
+                    const _LanguagePickerCard()
                         .animate()
-                        .fade(duration: 400.ms, delay: 420.ms)
+                        .fade(duration: 400.ms, delay: 400.ms)
                         .slideY(
                           begin: 0.3,
                           end: 0,
                           duration: 400.ms,
-                          delay: 420.ms,
+                          delay: 400.ms,
+                        ),
+
+                    const SizedBox(height: 24),
+
+                    // App Support & Info Section
+                    const _SectionLabel(label: 'Support & Info'),
+                    const SizedBox(height: 10),
+                    const _AppInfoAndSupportCard()
+                        .animate()
+                        .fade(duration: 400.ms, delay: 440.ms)
+                        .slideY(
+                          begin: 0.3,
+                          end: 0,
+                          duration: 400.ms,
+                          delay: 440.ms,
+                        ),
+
+                    const SizedBox(height: 24),
+
+                    // Share App Button
+                    const _ShareAppButton()
+                        .animate()
+                        .fade(duration: 400.ms, delay: 480.ms)
+                        .slideY(
+                          begin: 0.3,
+                          end: 0,
+                          duration: 400.ms,
+                          delay: 480.ms,
                         ),
                   ],
                 ),
@@ -491,21 +522,17 @@ class _ProfileInfoCard extends StatelessWidget {
         children: [
           _InfoRow(
             icon: Icons.person_rounded,
-            label: 'Name',
-            value: name.isEmpty ? 'Tap to set name' : name,
+            label: 'Full Name',
+            value: name.isEmpty ? 'Tap to edit name' : name,
             iconColor: const Color(0xFF1E88E5),
             isDark: isDark,
             onTap: onEditName,
           ),
-          Divider(
-            height: 1,
-            indent: 56,
-            color: isDark ? Colors.white12 : Colors.black12,
-          ),
+          const Divider(height: 1, color: Colors.white12),
           _InfoRow(
-            icon: Icons.edit_note_rounded,
+            icon: Icons.notes_rounded,
             label: 'Bio',
-            value: bio.isEmpty ? 'Tap to add a bio' : bio,
+            value: bio.isEmpty ? 'Tap to write bio' : bio,
             iconColor: const Color(0xFF7B1FA2),
             isDark: isDark,
             onTap: onEditBio,
@@ -714,7 +741,7 @@ class _LanguagePickerCard extends StatelessWidget {
                   color: AppUi.brandBlue.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.language_rounded,
                   color: AppUi.brandBlue,
                   size: 20,
@@ -851,6 +878,43 @@ class _DownloaderSettingsCard extends StatelessWidget {
       ),
       child: Column(
         children: [
+          ListTile(
+            leading: const Icon(Icons.star_rounded, color: Color(0xFFFFB300)),
+            title: Text(
+              'Rate Our App',
+              style: openSansSemiBold.copyWith(
+                fontSize: 14,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+            subtitle: const Text(
+              'If you like our app, please rate us',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+            onTap: () {
+              Get.snackbar('Thank You!', 'App rating opened');
+            },
+          ),
+          const Divider(height: 1, color: Colors.white12),
+          Obx(() => SwitchListTile(
+                value: controller.isNotificationsEnabled.value,
+                onChanged: (val) => controller.isNotificationsEnabled.value = val,
+                title: Text(
+                  'Notifications',
+                  style: openSansSemiBold.copyWith(
+                    fontSize: 14,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Get notified about downloads & updates',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                secondary: const Icon(Icons.notifications_active_rounded, color: AppUi.brandDeep),
+                activeThumbColor: AppUi.brandDeep,
+              )),
+          const Divider(height: 1, color: Colors.white12),
           Obx(() => SwitchListTile(
                 value: controller.isAutoDownloadEnabled.value,
                 onChanged: (val) => controller.isAutoDownloadEnabled.value = val,
@@ -868,6 +932,30 @@ class _DownloaderSettingsCard extends StatelessWidget {
                 secondary: const Icon(Icons.file_download_outlined, color: AppUi.brandDeep),
                 activeThumbColor: AppUi.brandDeep,
               )),
+          const Divider(height: 1, color: Colors.white12),
+          ListTile(
+            leading: const Icon(Icons.history_rounded, color: AppUi.brandDeep),
+            title: Text(
+              'Download History',
+              style: openSansSemiBold.copyWith(
+                fontSize: 14,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+            subtitle: const Text(
+              'View and manage your past downloads',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+            onTap: () {
+              if (Get.currentRoute == Routes.videoDownloader) {
+                Get.back();
+              } else {
+                Get.toNamed(Routes.videoDownloader);
+              }
+              controller.currentTab.value = 1; // Downloads tab
+            },
+          ),
           const Divider(height: 1, color: Colors.white12),
           Obx(() => ListTile(
                 leading: const Icon(Icons.cleaning_services_rounded, color: AppUi.brandDeep),
@@ -908,6 +996,125 @@ class _DownloaderSettingsCard extends StatelessWidget {
             trailing: const Icon(Icons.check_circle_rounded, color: Color(0xFF00E676), size: 18),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AppInfoAndSupportCard extends StatelessWidget {
+  const _AppInfoAndSupportCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.verified_user_rounded, color: AppUi.brandDeep),
+            title: Text(
+              'Privacy Policy',
+              style: openSansSemiBold.copyWith(
+                fontSize: 14,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+            subtitle: const Text(
+              'Read our privacy policy & data safety',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+            onTap: () {},
+          ),
+          const Divider(height: 1, color: Colors.white12),
+          ListTile(
+            leading: const Icon(Icons.info_outline_rounded, color: AppUi.brandDeep),
+            title: Text(
+              'About Us',
+              style: openSansSemiBold.copyWith(
+                fontSize: 14,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+            subtitle: const Text(
+              'Toolmate v1.0.0 — All-in-one utilities',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+            onTap: () {},
+          ),
+          const Divider(height: 1, color: Colors.white12),
+          ListTile(
+            leading: const Icon(Icons.mail_outline_rounded, color: AppUi.brandDeep),
+            title: Text(
+              'Contact Us',
+              style: openSansSemiBold.copyWith(
+                fontSize: 14,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+            subtitle: const Text(
+              'Get support or send feedback',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+            onTap: () {},
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareAppButton extends StatelessWidget {
+  const _ShareAppButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        SharePlus.instance.share(
+          ShareParams(text: 'Check out Toolmate - All-in-one utilities & media downloader!'),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          gradient: AppUi.brandHero,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppUi.brandDeep.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.share_rounded, color: Colors.white, size: 22),
+            const SizedBox(width: 10),
+            Text(
+              'Share Toolmate App',
+              style: openSansBold.copyWith(color: Colors.white, fontSize: 16),
+            ),
+          ],
+        ),
       ),
     );
   }
