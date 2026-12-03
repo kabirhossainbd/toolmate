@@ -9,11 +9,19 @@ import '../../routes/app_routes.dart';
 import '../video_downloader/video_downloader_controller.dart';
 import 'user_profile_controller.dart';
 
-class UserProfileScreen extends GetView<UserProfileController> {
+class UserProfileScreen extends StatelessWidget {
   const UserProfileScreen({super.key});
+
+  void _ensureController() {
+    if (!Get.isRegistered<UserProfileController>()) {
+      Get.put(UserProfileController());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    _ensureController();
+    final controller = Get.find<UserProfileController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
