@@ -216,62 +216,65 @@ class DownloaderMusicTab extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: AppUi.accentGradient(_kBlue),
-            borderRadius: BorderRadius.circular(12),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          leading: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: AppUi.accentGradient(_kBlue),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 24),
           ),
-          child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 24),
-        ),
-        title: Text(
-          cleanTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: openSansSemiBold.copyWith(color: titleColor, fontSize: 14),
-        ),
-        subtitle: Text(
-          '$fileSize • ${audio.platform.isNotEmpty ? audio.platform : "MP3 Audio"}',
-          style: TextStyle(color: subtitleColor, fontSize: 11),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GestureDetector(
-              onTap: () => controller.openMedia(audio),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _kBlue.withValues(alpha: isDark ? 0.2 : 0.12),
+          title: Text(
+            cleanTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: openSansSemiBold.copyWith(color: titleColor, fontSize: 14),
+          ),
+          subtitle: Text(
+            '$fileSize • ${audio.platform.isNotEmpty ? audio.platform : "MP3 Audio"}',
+            style: TextStyle(color: subtitleColor, fontSize: 11),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                onTap: () => controller.openMedia(audio),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _kBlue.withValues(alpha: isDark ? 0.2 : 0.12),
+                  ),
+                  child: const Icon(Icons.play_arrow_rounded, color: _kBlue, size: 20),
                 ),
-                child: const Icon(Icons.play_arrow_rounded, color: _kBlue, size: 20),
               ),
-            ),
-            PopupMenuButton<String>(
-              icon: Icon(Icons.more_vert_rounded,
-                  color: isDark ? Colors.white54 : Colors.grey.shade600, size: 20),
-              color: isDark ? const Color(0xFF242B35) : Colors.white,
-              onSelected: (val) {
-                if (val == 'share') controller.shareVideo(audio);
-                if (val == 'delete') controller.deleteVideo(audio);
-              },
-              itemBuilder: (ctx) => [
-                PopupMenuItem(
-                  value: 'share',
-                  child: Text('Share',
-                      style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
-                ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete', style: TextStyle(color: Colors.red)),
-                ),
-              ],
-            ),
-          ],
+              PopupMenuButton<String>(
+                icon: Icon(Icons.more_vert_rounded,
+                    color: isDark ? Colors.white54 : Colors.grey.shade600, size: 20),
+                color: isDark ? const Color(0xFF242B35) : Colors.white,
+                onSelected: (val) {
+                  if (val == 'share') controller.shareVideo(audio);
+                  if (val == 'delete') controller.deleteVideo(audio);
+                },
+                itemBuilder: (ctx) => [
+                  PopupMenuItem(
+                    value: 'share',
+                    child: Text('Share',
+                        style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete', style: TextStyle(color: Colors.red)),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

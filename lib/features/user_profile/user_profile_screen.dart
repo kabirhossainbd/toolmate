@@ -884,8 +884,10 @@ class _DownloaderSettingsCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
           ListTile(
             leading: const Icon(Icons.star_rounded, color: Color(0xFFFFB300)),
             title: Text(
@@ -1005,6 +1007,7 @@ class _DownloaderSettingsCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -1029,8 +1032,10 @@ class _AppInfoAndSupportCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
           ListTile(
             leading: const Icon(Icons.verified_user_rounded, color: AppUi.brandDeep),
             title: Text(
@@ -1083,6 +1088,7 @@ class _AppInfoAndSupportCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
