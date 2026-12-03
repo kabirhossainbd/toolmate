@@ -5,7 +5,7 @@ import '../../../core/style.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
 
-const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0)
 
 class DownloaderMusicTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -14,18 +14,20 @@ class DownloaderMusicTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       children: [
         // ── Header ──────────────────────────────────────────────────────────
-        _buildHeader(context),
+        _buildHeader(context, isDark),
         const SizedBox(height: 12),
 
         // ── Filter Chips (All, Songs, Downloads) ───────────────────────────
-        _buildFilterChips(context),
+        _buildFilterChips(context, isDark),
         const SizedBox(height: 12),
 
         // ── Music Search Bar ────────────────────────────────────────────────
-        _buildSearchBar(context),
+        _buildSearchBar(context, isDark),
         const SizedBox(height: 12),
 
         // ── Audio Tracks List ───────────────────────────────────────────────
@@ -48,16 +50,19 @@ class DownloaderMusicTab extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.library_music_rounded, size: 64, color: Colors.grey.shade700),
+                    Icon(Icons.library_music_rounded,
+                        size: 64, color: isDark ? Colors.grey.shade700 : Colors.grey.shade400),
                     const SizedBox(height: 12),
                     Text(
                       'No music files yet',
-                      style: openSansSemiBold.copyWith(color: Colors.white70, fontSize: 15),
+                      style: openSansSemiBold.copyWith(
+                          color: isDark ? Colors.white70 : Colors.black87, fontSize: 15),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Downloaded MP3 & audio tracks will appear here',
-                      style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                      style: TextStyle(
+                          color: isDark ? Colors.grey.shade500 : Colors.grey.shade600, fontSize: 12),
                     ),
                   ],
                 ),
@@ -69,7 +74,7 @@ class DownloaderMusicTab extends StatelessWidget {
               itemCount: audioList.length,
               itemBuilder: (context, index) {
                 final audio = audioList[index];
-                return _buildAudioTrackTile(context, audio);
+                return _buildAudioTrackTile(context, audio, isDark);
               },
             );
           }),
@@ -81,7 +86,9 @@ class DownloaderMusicTab extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, bool isDark) {
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Row(
@@ -92,7 +99,7 @@ class DownloaderMusicTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: _kBlue.withValues(alpha: 0.2),
+                  color: _kBlue.withValues(alpha: isDark ? 0.2 : 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.music_note_rounded, color: _kBlue, size: 20),
@@ -100,12 +107,12 @@ class DownloaderMusicTab extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 'My Music',
-                style: openSansBold.copyWith(color: Colors.white, fontSize: 18),
+                style: openSansBold.copyWith(color: titleColor, fontSize: 18),
               ),
             ],
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white70),
+            icon: Icon(Icons.delete_outline_rounded, color: isDark ? Colors.white70 : Colors.black54),
             onPressed: () {
               controller.clearHistory();
             },
@@ -115,7 +122,7 @@ class DownloaderMusicTab extends StatelessWidget {
     );
   }
 
-  Widget _buildFilterChips(BuildContext context) {
+  Widget _buildFilterChips(BuildContext context, bool isDark) {
     final filters = ['All', 'Songs', 'Downloads'];
 
     return SizedBox(
@@ -130,16 +137,18 @@ class DownloaderMusicTab extends StatelessWidget {
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: isSelected ? _kBlue : const Color(0xFF14141A),
+              color: isSelected
+                  ? _kBlue
+                  : (isDark ? const Color(0xFF1A1F27) : Colors.white),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: isSelected ? _kBlue : Colors.white12,
+                color: isSelected ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
               ),
             ),
             child: Text(
               filters[i],
               style: TextStyle(
-                color: isSelected ? Colors.white : Colors.white70,
+                color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 fontSize: 12,
               ),
@@ -150,27 +159,33 @@ class DownloaderMusicTab extends StatelessWidget {
     );
   }
 
-  Widget _buildSearchBar(BuildContext context) {
+  Widget _buildSearchBar(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final hintColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFF14141A),
+          color: cardBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           children: [
-            const Icon(Icons.search_rounded, color: Colors.white54, size: 20),
+            Icon(Icons.search_rounded,
+                color: isDark ? Colors.white54 : Colors.grey.shade500, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 onChanged: (val) => controller.musicSearchQuery.value = val,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: textColor, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'Search your music...',
-                  hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+                  hintStyle: TextStyle(color: hintColor, fontSize: 13),
                   border: InputBorder.none,
                   isDense: true,
                 ),
@@ -182,7 +197,12 @@ class DownloaderMusicTab extends StatelessWidget {
     );
   }
 
-  Widget _buildAudioTrackTile(BuildContext context, VideoModel audio) {
+  Widget _buildAudioTrackTile(BuildContext context, VideoModel audio, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+    final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     final fileSize = controller.getFileSize(audio.savePath);
     final cleanTitle = audio.title
         .replaceAll(RegExp(r'\s*\[.*?\]'), '')
@@ -192,9 +212,9 @@ class DownloaderMusicTab extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
+        color: cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: borderColor),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -211,11 +231,11 @@ class DownloaderMusicTab extends StatelessWidget {
           cleanTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: openSansSemiBold.copyWith(color: Colors.white, fontSize: 14),
+          style: openSansSemiBold.copyWith(color: titleColor, fontSize: 14),
         ),
         subtitle: Text(
           '$fileSize • ${audio.platform.isNotEmpty ? audio.platform : "MP3 Audio"}',
-          style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+          style: TextStyle(color: subtitleColor, fontSize: 11),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -226,21 +246,29 @@ class DownloaderMusicTab extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _kBlue.withValues(alpha: 0.2),
+                  color: _kBlue.withValues(alpha: isDark ? 0.2 : 0.12),
                 ),
                 child: const Icon(Icons.play_arrow_rounded, color: _kBlue, size: 20),
               ),
             ),
             PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert_rounded, color: Colors.white54, size: 20),
-              color: const Color(0xFF1C1C24),
+              icon: Icon(Icons.more_vert_rounded,
+                  color: isDark ? Colors.white54 : Colors.grey.shade600, size: 20),
+              color: isDark ? const Color(0xFF242B35) : Colors.white,
               onSelected: (val) {
                 if (val == 'share') controller.shareVideo(audio);
                 if (val == 'delete') controller.deleteVideo(audio);
               },
               itemBuilder: (ctx) => [
-                const PopupMenuItem(value: 'share', child: Text('Share', style: TextStyle(color: Colors.white))),
-                const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                PopupMenuItem(
+                  value: 'share',
+                  child: Text('Share',
+                      style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete', style: TextStyle(color: Colors.red)),
+                ),
               ],
             ),
           ],

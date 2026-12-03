@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/app_ui.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/style.dart';
+import '../video_downloader/video_downloader_controller.dart';
 import 'user_profile_controller.dart';
 
 class UserProfileScreen extends GetView<UserProfileController> {
@@ -240,6 +241,20 @@ class UserProfileScreen extends GetView<UserProfileController> {
                           end: 0,
                           duration: 400.ms,
                           delay: 360.ms,
+                        ),
+                    const SizedBox(height: 24),
+
+                    // Downloader Settings Section
+                    const _SectionLabel(label: 'Downloader Settings'),
+                    const SizedBox(height: 10),
+                    const _DownloaderSettingsCard()
+                        .animate()
+                        .fade(duration: 400.ms, delay: 420.ms)
+                        .slideY(
+                          begin: 0.3,
+                          end: 0,
+                          duration: 400.ms,
+                          delay: 420.ms,
                         ),
                   ],
                 ),
@@ -801,6 +816,98 @@ class _SegmentChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DownloaderSettingsCard extends StatelessWidget {
+  const _DownloaderSettingsCard();
+
+  void _ensureDownloaderController() {
+    if (!Get.isRegistered<VideoDownloaderController>()) {
+      Get.put(VideoDownloaderController());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _ensureDownloaderController();
+    final controller = Get.find<VideoDownloaderController>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Obx(() => SwitchListTile(
+                value: controller.isAutoDownloadEnabled.value,
+                onChanged: (val) => controller.isAutoDownloadEnabled.value = val,
+                title: Text(
+                  'Auto Download',
+                  style: openSansSemiBold.copyWith(
+                    fontSize: 14,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Start download automatically on link paste',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                secondary: const Icon(Icons.file_download_outlined, color: AppUi.brandDeep),
+                activeThumbColor: AppUi.brandDeep,
+              )),
+          const Divider(height: 1, color: Colors.white12),
+          Obx(() => ListTile(
+                leading: const Icon(Icons.cleaning_services_rounded, color: AppUi.brandDeep),
+                title: Text(
+                  'Clear Downloader Cache',
+                  style: openSansSemiBold.copyWith(
+                    fontSize: 14,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                subtitle: Text(
+                  'Current cache: ${controller.cacheSizeMB.value} MB',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                trailing: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppUi.brandDeep,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  ),
+                  onPressed: controller.clearAppCache,
+                  child: const Text('Clear', style: TextStyle(color: Colors.white, fontSize: 12)),
+                ),
+              )),
+          const Divider(height: 1, color: Colors.white12),
+          ListTile(
+            leading: const Icon(Icons.folder_special_rounded, color: AppUi.brandDeep),
+            title: Text(
+              'Download Location',
+              style: openSansSemiBold.copyWith(
+                fontSize: 14,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+            subtitle: const Text(
+              'Save files to Photos Gallery',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            trailing: const Icon(Icons.check_circle_rounded, color: Color(0xFF00E676), size: 18),
+          ),
+        ],
       ),
     );
   }

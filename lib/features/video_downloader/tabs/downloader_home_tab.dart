@@ -7,7 +7,7 @@ import '../social_media_service.dart';
 import '../video_downloader_controller.dart';
 import '../widgets/downloader_progress_dialog.dart';
 
-const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0)
 
 class DownloaderHomeTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -16,29 +16,31 @@ class DownloaderHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── App Banner Header ──────────────────────────────────────────────
-          _buildAppHeader(context),
+          _buildAppHeader(context, isDark),
           const SizedBox(height: 16),
 
           // ── URL Input Container ───────────────────────────────────────────
-          _buildUrlInputContainer(context),
+          _buildUrlInputContainer(context, isDark),
           const SizedBox(height: 12),
 
           // ── Supported Platforms ───────────────────────────────────────────
-          _buildPlatformBadges(context),
+          _buildPlatformBadges(context, isDark),
           const SizedBox(height: 16),
 
           // ── Select Format Card (Video MP4 / Audio MP3) ───────────────────
-          _buildFormatSelector(context),
+          _buildFormatSelector(context, isDark),
           const SizedBox(height: 16),
 
           // ── Select Resolution List ────────────────────────────────────────
-          _buildResolutionSelector(context),
+          _buildResolutionSelector(context, isDark),
           const SizedBox(height: 20),
 
           // ── Download Now Action Button ────────────────────────────────────
@@ -46,19 +48,33 @@ class DownloaderHomeTab extends StatelessWidget {
           const SizedBox(height: 20),
 
           // ── Native Banner Ad Container ────────────────────────────────────
-          _buildAdContainer(context),
+          _buildAdContainer(context, isDark),
         ],
       ),
     );
   }
 
-  Widget _buildAppHeader(BuildContext context) {
+  Widget _buildAppHeader(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+    final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Row(
         children: [
@@ -67,7 +83,7 @@ class DownloaderHomeTab extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: AppUi.accentGradient(_kBlue),
               borderRadius: BorderRadius.circular(12),
-              boxShadow: AppUi.softGlow(_kBlue, opacity: 0.4),
+              boxShadow: AppUi.softGlow(_kBlue, opacity: 0.3),
             ),
             child: const Icon(Icons.download_rounded, color: Colors.white, size: 24),
           ),
@@ -80,7 +96,7 @@ class DownloaderHomeTab extends StatelessWidget {
                   children: [
                     Text(
                       'Video ',
-                      style: openSansBold.copyWith(color: Colors.white, fontSize: 16),
+                      style: openSansBold.copyWith(color: titleColor, fontSize: 16),
                     ),
                     Text(
                       'Downloader',
@@ -94,15 +110,15 @@ class DownloaderHomeTab extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'Download your media easily & fast',
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                  style: TextStyle(color: subtitleColor, fontSize: 12),
                 ),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+            icon: Icon(Icons.settings_outlined, color: titleColor),
             onPressed: () {
-              Get.toNamed(Routes.userProfile); // Main Toolmate App Settings
+              Get.toNamed(Routes.userProfile); // Main App Settings
             },
           ),
         ],
@@ -110,13 +126,18 @@ class DownloaderHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildUrlInputContainer(BuildContext context) {
+  Widget _buildUrlInputContainer(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade300;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final hintColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         children: [
@@ -131,10 +152,10 @@ class DownloaderHomeTab extends StatelessWidget {
                     controller.urlController.value = val;
                     controller.updatePlatformFromUrl(val);
                   },
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(color: textColor, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Paste your video or audio link...',
-                    hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+                    hintStyle: TextStyle(color: hintColor, fontSize: 13),
                     border: InputBorder.none,
                     isDense: true,
                   ),
@@ -143,7 +164,9 @@ class DownloaderHomeTab extends StatelessWidget {
               Obx(() {
                 if (controller.urlController.value.isNotEmpty) {
                   return IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 20),
+                    icon: Icon(Icons.close_rounded,
+                        color: isDark ? Colors.white54 : Colors.grey.shade600,
+                        size: 20),
                     onPressed: () {
                       controller.textEditingController.clear();
                       controller.urlController.value = '';
@@ -174,7 +197,7 @@ class DownloaderHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildPlatformBadges(BuildContext context) {
+  Widget _buildPlatformBadges(BuildContext context, bool isDark) {
     final platforms = SocialMediaService.supportedPlatforms;
     return Obx(() {
       final selectedIndex = controller.detectedPlatformIndex.value;
@@ -190,11 +213,11 @@ class DownloaderHomeTab extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? _kBlue.withValues(alpha: 0.25)
-                    : const Color(0xFF14141A),
+                    ? _kBlue.withValues(alpha: isDark ? 0.25 : 0.12)
+                    : (isDark ? const Color(0xFF1A1F27) : Colors.white),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected ? _kBlue : Colors.white12,
+                  color: isSelected ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
                 ),
               ),
               child: Text(
@@ -202,7 +225,7 @@ class DownloaderHomeTab extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? _kBlue : Colors.white70,
+                  color: isSelected ? _kBlue : (isDark ? Colors.white70 : Colors.black54),
                 ),
               ),
             );
@@ -212,20 +235,24 @@ class DownloaderHomeTab extends StatelessWidget {
     });
   }
 
-  Widget _buildFormatSelector(BuildContext context) {
+  Widget _buildFormatSelector(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Select Format',
-            style: openSansBold.copyWith(color: Colors.white, fontSize: 14),
+            style: openSansBold.copyWith(color: titleColor, fontSize: 14),
           ),
           const SizedBox(height: 12),
           Obx(() {
@@ -240,11 +267,11 @@ class DownloaderHomeTab extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       decoration: BoxDecoration(
                         color: isVideo
-                            ? _kBlue.withValues(alpha: 0.2)
-                            : const Color(0xFF1C1C24),
+                            ? _kBlue.withValues(alpha: isDark ? 0.2 : 0.1)
+                            : (isDark ? const Color(0xFF242B35) : Colors.grey.shade100),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isVideo ? _kBlue : Colors.white12,
+                          color: isVideo ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
                           width: isVideo ? 1.5 : 1,
                         ),
                       ),
@@ -261,18 +288,25 @@ class DownloaderHomeTab extends StatelessWidget {
                           const SizedBox(width: 8),
                           Text(
                             'Video',
-                            style: openSansSemiBold.copyWith(color: Colors.white, fontSize: 13),
+                            style: openSansSemiBold.copyWith(
+                              color: isDark ? Colors.white : Colors.black87,
+                              fontSize: 13,
+                            ),
                           ),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isVideo ? _kBlue : Colors.white12,
+                              color: isVideo ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               'MP4',
-                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: isVideo ? Colors.white : (isDark ? Colors.white70 : Colors.black54),
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
@@ -290,11 +324,11 @@ class DownloaderHomeTab extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       decoration: BoxDecoration(
                         color: !isVideo
-                            ? _kBlue.withValues(alpha: 0.2)
-                            : const Color(0xFF1C1C24),
+                            ? _kBlue.withValues(alpha: isDark ? 0.2 : 0.1)
+                            : (isDark ? const Color(0xFF242B35) : Colors.grey.shade100),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: !isVideo ? _kBlue : Colors.white12,
+                          color: !isVideo ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
                           width: !isVideo ? 1.5 : 1,
                         ),
                       ),
@@ -311,18 +345,25 @@ class DownloaderHomeTab extends StatelessWidget {
                           const SizedBox(width: 8),
                           Text(
                             'Audio',
-                            style: openSansSemiBold.copyWith(color: Colors.white, fontSize: 13),
+                            style: openSansSemiBold.copyWith(
+                              color: isDark ? Colors.white : Colors.black87,
+                              fontSize: 13,
+                            ),
                           ),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: !isVideo ? _kBlue : Colors.white12,
+                              color: !isVideo ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               'MP3',
-                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: !isVideo ? Colors.white : (isDark ? Colors.white70 : Colors.black54),
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
@@ -338,7 +379,11 @@ class DownloaderHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildResolutionSelector(BuildContext context) {
+  Widget _buildResolutionSelector(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
     final defaultResolutions = [
       '1080p HD',
       '720p',
@@ -349,16 +394,16 @@ class DownloaderHomeTab extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Select Resolution',
-            style: openSansBold.copyWith(color: Colors.white, fontSize: 14),
+            style: openSansBold.copyWith(color: titleColor, fontSize: 14),
           ),
           const SizedBox(height: 12),
           Obx(() {
@@ -390,11 +435,11 @@ class DownloaderHomeTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? _kBlue.withValues(alpha: 0.15)
-                          : const Color(0xFF1C1C24),
+                          ? _kBlue.withValues(alpha: isDark ? 0.15 : 0.08)
+                          : (isDark ? const Color(0xFF242B35) : Colors.grey.shade50),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isSelected ? _kBlue : Colors.white.withValues(alpha: 0.05),
+                        color: isSelected ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade200),
                       ),
                     ),
                     child: Row(
@@ -402,7 +447,9 @@ class DownloaderHomeTab extends StatelessWidget {
                         Text(
                           resLabel,
                           style: TextStyle(
-                            color: isSelected ? Colors.white : Colors.white70,
+                            color: isSelected
+                                ? _kBlue
+                                : (isDark ? Colors.white70 : Colors.black87),
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                             fontSize: 13,
                           ),
@@ -412,7 +459,7 @@ class DownloaderHomeTab extends StatelessWidget {
                           isSelected
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          color: isSelected ? _kBlue : Colors.white38,
+                          color: isSelected ? _kBlue : (isDark ? Colors.white38 : Colors.grey.shade400),
                           size: 20,
                         ),
                       ],
@@ -460,16 +507,16 @@ class DownloaderHomeTab extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: (!hasUrl && !isFetching)
                 ? LinearGradient(
-                    colors: [Colors.grey.shade800, Colors.grey.shade700],
+                    colors: [Colors.grey.shade700, Colors.grey.shade600],
                   )
                 : AppUi.accentGradient(_kBlue),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppUi.radiusMd),
             boxShadow: [
               if (hasUrl)
                 BoxShadow(
-                  color: _kBlue.withValues(alpha: 0.4),
-                  blurRadius: 16,
-                  spreadRadius: 2,
+                  color: _kBlue.withValues(alpha: 0.35),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
                 ),
             ],
           ),
@@ -500,13 +547,18 @@ class DownloaderHomeTab extends StatelessWidget {
     });
   }
 
-  Widget _buildAdContainer(BuildContext context) {
+  Widget _buildAdContainer(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+    final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         children: [
@@ -522,17 +574,17 @@ class DownloaderHomeTab extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Boost Your Productivity',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  style: TextStyle(color: titleColor, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
                 Text(
                   'Get more done, faster!',
-                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                  style: TextStyle(color: subtitleColor, fontSize: 11),
                 ),
               ],
             ),
@@ -540,7 +592,7 @@ class DownloaderHomeTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: _kBlue.withValues(alpha: 0.2),
+              color: _kBlue.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _kBlue),
             ),

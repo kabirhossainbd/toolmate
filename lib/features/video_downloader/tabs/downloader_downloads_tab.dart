@@ -5,7 +5,7 @@ import '../../../core/style.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
 
-const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
+const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0)
 
 class DownloaderDownloadsTab extends StatelessWidget {
   final VideoDownloaderController controller;
@@ -14,14 +14,16 @@ class DownloaderDownloadsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       children: [
         // ── Header & Clear Action ───────────────────────────────────────────
-        _buildHeader(context),
+        _buildHeader(context, isDark),
         const SizedBox(height: 12),
 
         // ── Filter Chips (All, Completed, Downloading, Failed) ──────────────
-        _buildFilterChips(context),
+        _buildFilterChips(context, isDark),
         const SizedBox(height: 12),
 
         // ── Downloads Items List ────────────────────────────────────────────
@@ -42,16 +44,19 @@ class DownloaderDownloadsTab extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.download_done_rounded, size: 64, color: Colors.grey.shade700),
+                    Icon(Icons.download_done_rounded,
+                        size: 64, color: isDark ? Colors.grey.shade700 : Colors.grey.shade400),
                     const SizedBox(height: 12),
                     Text(
                       'No downloads found',
-                      style: openSansSemiBold.copyWith(color: Colors.white70, fontSize: 15),
+                      style: openSansSemiBold.copyWith(
+                          color: isDark ? Colors.white70 : Colors.black87, fontSize: 15),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Downloaded videos and audio will appear here',
-                      style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                      style: TextStyle(
+                          color: isDark ? Colors.grey.shade500 : Colors.grey.shade600, fontSize: 12),
                     ),
                   ],
                 ),
@@ -63,19 +68,21 @@ class DownloaderDownloadsTab extends StatelessWidget {
               itemCount: filteredList.length,
               itemBuilder: (context, index) {
                 final video = filteredList[index];
-                return _buildDownloadCard(context, video);
+                return _buildDownloadCard(context, video, isDark);
               },
             );
           }),
         ),
 
         // ── Storage Usage Gauge Widget ──────────────────────────────────────
-        _buildStorageGaugeWidget(context),
+        _buildStorageGaugeWidget(context, isDark),
       ],
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, bool isDark) {
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Row(
@@ -86,7 +93,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: _kBlue.withValues(alpha: 0.2),
+                  color: _kBlue.withValues(alpha: isDark ? 0.2 : 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.download_done_rounded, color: _kBlue, size: 20),
@@ -94,12 +101,12 @@ class DownloaderDownloadsTab extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 'Downloads',
-                style: openSansBold.copyWith(color: Colors.white, fontSize: 18),
+                style: openSansBold.copyWith(color: titleColor, fontSize: 18),
               ),
             ],
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white70),
+            icon: Icon(Icons.delete_outline_rounded, color: isDark ? Colors.white70 : Colors.black54),
             onPressed: () {
               Get.defaultDialog(
                 title: 'Clear All',
@@ -120,7 +127,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
     );
   }
 
-  Widget _buildFilterChips(BuildContext context) {
+  Widget _buildFilterChips(BuildContext context, bool isDark) {
     final filters = ['All', 'Completed', 'Downloading', 'Failed'];
 
     return Obx(() {
@@ -144,10 +151,12 @@ class DownloaderDownloadsTab extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isSelected ? _kBlue : const Color(0xFF14141A),
+                  color: isSelected
+                      ? _kBlue
+                      : (isDark ? const Color(0xFF1A1F27) : Colors.white),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isSelected ? _kBlue : Colors.white12,
+                    color: isSelected ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
                   ),
                 ),
                 child: Row(
@@ -159,7 +168,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
                     Text(
                       label,
                       style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.white70,
+                        color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         fontSize: 12,
                       ),
@@ -174,7 +183,12 @@ class DownloaderDownloadsTab extends StatelessWidget {
     });
   }
 
-  Widget _buildDownloadCard(BuildContext context, VideoModel video) {
+  Widget _buildDownloadCard(BuildContext context, VideoModel video, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+    final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     final isAudio = video.mediaType == 'audio' ||
         video.savePath.endsWith('.m4a') ||
         video.savePath.endsWith('.mp3');
@@ -189,9 +203,9 @@ class DownloaderDownloadsTab extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         children: [
@@ -234,12 +248,12 @@ class DownloaderDownloadsTab extends StatelessWidget {
                       cleanTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: openSansSemiBold.copyWith(color: Colors.white, fontSize: 14),
+                      style: openSansSemiBold.copyWith(color: titleColor, fontSize: 14),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '$fileSize • ${isAudio ? "MP3" : "MP4"}',
-                      style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+                      style: TextStyle(color: subtitleColor, fontSize: 11),
                     ),
                     const SizedBox(height: 8),
 
@@ -258,7 +272,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
               ),
               const SizedBox(width: 12),
 
-              // Completed Green Checkmark or Play Icon
+              // Completed Green Checkmark
               GestureDetector(
                 onTap: () => controller.openMedia(video),
                 child: Container(
@@ -278,14 +292,19 @@ class DownloaderDownloadsTab extends StatelessWidget {
     );
   }
 
-  Widget _buildStorageGaugeWidget(BuildContext context) {
+  Widget _buildStorageGaugeWidget(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+    final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF14141A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppUi.radiusMd),
+        border: Border.all(color: borderColor),
       ),
       child: Obx(() {
         final usedMB = controller.storageUsedMB.value;
@@ -297,7 +316,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: _kBlue.withValues(alpha: 0.2),
+                color: _kBlue.withValues(alpha: isDark ? 0.2 : 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.folder_rounded, color: _kBlue, size: 22),
@@ -309,11 +328,11 @@ class DownloaderDownloadsTab extends StatelessWidget {
                 children: [
                   Text(
                     'Storage Used',
-                    style: openSansBold.copyWith(color: Colors.white, fontSize: 13),
+                    style: openSansBold.copyWith(color: titleColor, fontSize: 13),
                   ),
                   Text(
                     '${usedMB.toStringAsFixed(1)} MB / ${totalGB.toStringAsFixed(0)} GB',
-                    style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+                    style: TextStyle(color: subtitleColor, fontSize: 11),
                   ),
                 ],
               ),
@@ -329,12 +348,12 @@ class DownloaderDownloadsTab extends StatelessWidget {
                   CircularProgressIndicator(
                     value: percent > 0 ? percent : 0.02,
                     strokeWidth: 4,
-                    backgroundColor: Colors.white12,
+                    backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
                     color: _kBlue,
                   ),
                   Text(
                     '${(percent * 100).toStringAsFixed(1)}%',
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: titleColor, fontSize: 9, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
