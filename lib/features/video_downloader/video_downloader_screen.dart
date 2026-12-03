@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:water_drop_nav_bar/water_drop_nav_bar.dart';
 
 import '../../core/app_ui.dart';
@@ -115,16 +116,16 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
           },
           barItems: [
             BarItem(
-              filledIcon: Icons.link_rounded,
-              outlinedIcon: Icons.link_outlined,
+              filledIcon: Remix.links_fill,
+              outlinedIcon: Remix.links_line,
             ),
             BarItem(
-              filledIcon: Icons.file_download_rounded,
-              outlinedIcon: Icons.file_download_outlined,
+              filledIcon: Remix.download_2_fill,
+              outlinedIcon: Remix.download_2_line,
             ),
             BarItem(
-              filledIcon: Icons.queue_music_rounded,
-              outlinedIcon: Icons.queue_music_outlined,
+              filledIcon: Remix.music_2_fill,
+              outlinedIcon: Remix.music_2_line,
             ),
           ],
         ),

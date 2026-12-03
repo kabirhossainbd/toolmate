@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:water_drop_nav_bar/water_drop_nav_bar.dart';
 
 import '../../core/app_ui.dart';
@@ -208,20 +209,20 @@ class HomeScreen extends GetView<HomeController> {
           },
           barItems: [
             BarItem(
-              filledIcon: Icons.home_rounded,
-              outlinedIcon: Icons.home_outlined,
+              filledIcon: Remix.home_5_fill,
+              outlinedIcon: Remix.home_5_line,
             ),
             BarItem(
-              filledIcon: Icons.file_download_rounded,
-              outlinedIcon: Icons.file_download_outlined,
+              filledIcon: Remix.download_2_fill,
+              outlinedIcon: Remix.download_2_line,
             ),
             BarItem(
-              filledIcon: Icons.queue_music_rounded,
-              outlinedIcon: Icons.queue_music_outlined,
+              filledIcon: Remix.music_2_fill,
+              outlinedIcon: Remix.music_2_line,
             ),
             BarItem(
-              filledIcon: Icons.settings_rounded,
-              outlinedIcon: Icons.settings_outlined,
+              filledIcon: Remix.settings_4_fill,
+              outlinedIcon: Remix.settings_4_line,
             ),
           ],
         ),

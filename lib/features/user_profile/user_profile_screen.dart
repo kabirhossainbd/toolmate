@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/app_ui.dart';
 import '../../core/settings/app_settings_controller.dart';
@@ -630,7 +631,7 @@ class _DownloaderSettingsCard extends StatelessWidget {
         child: Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.star_rounded, color: Color(0xFFFFB300)),
+              leading: const Icon(Remix.star_fill, color: Color(0xFFFFB300)),
               title: Text(
                 'Rate Our App',
                 style: openSansSemiBold.copyWith(
@@ -662,7 +663,7 @@ class _DownloaderSettingsCard extends StatelessWidget {
                     'Get notified about downloads & updates',
                     style: TextStyle(fontSize: 11, color: Colors.grey),
                   ),
-                  secondary: const Icon(Icons.notifications_active_rounded, color: AppUi.brandDeep),
+                  secondary: const Icon(Remix.notification_2_fill, color: AppUi.brandDeep),
                   activeThumbColor: AppUi.brandDeep,
                 )),
             const Divider(height: 1, color: Colors.white12),
@@ -680,12 +681,12 @@ class _DownloaderSettingsCard extends StatelessWidget {
                     'Start download automatically on link paste',
                     style: TextStyle(fontSize: 11, color: Colors.grey),
                   ),
-                  secondary: const Icon(Icons.file_download_outlined, color: AppUi.brandDeep),
+                  secondary: const Icon(Remix.download_cloud_2_fill, color: AppUi.brandDeep),
                   activeThumbColor: AppUi.brandDeep,
                 )),
             const Divider(height: 1, color: Colors.white12),
             ListTile(
-              leading: const Icon(Icons.history_rounded, color: AppUi.brandDeep),
+              leading: const Icon(Remix.history_fill, color: AppUi.brandDeep),
               title: Text(
                 'Download History',
                 style: openSansSemiBold.copyWith(
@@ -709,7 +710,7 @@ class _DownloaderSettingsCard extends StatelessWidget {
             ),
             const Divider(height: 1, color: Colors.white12),
             Obx(() => ListTile(
-                  leading: const Icon(Icons.cleaning_services_rounded, color: AppUi.brandDeep),
+                  leading: const Icon(Remix.delete_bin_6_fill, color: AppUi.brandDeep),
                   title: Text(
                     'Clear Downloader Cache',
                     style: openSansSemiBold.copyWith(
@@ -732,7 +733,7 @@ class _DownloaderSettingsCard extends StatelessWidget {
                 )),
             const Divider(height: 1, color: Colors.white12),
             ListTile(
-              leading: const Icon(Icons.folder_special_rounded, color: AppUi.brandDeep),
+              leading: const Icon(Remix.folder_3_fill, color: AppUi.brandDeep),
               title: Text(
                 'Download Location',
                 style: openSansSemiBold.copyWith(
@@ -778,7 +779,7 @@ class _AppInfoAndSupportCard extends StatelessWidget {
         child: Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.verified_user_rounded, color: AppUi.brandDeep),
+              leading: const Icon(Remix.shield_user_fill, color: AppUi.brandDeep),
               title: Text(
                 'Privacy Policy',
                 style: openSansSemiBold.copyWith(
@@ -795,7 +796,7 @@ class _AppInfoAndSupportCard extends StatelessWidget {
             ),
             const Divider(height: 1, color: Colors.white12),
             ListTile(
-              leading: const Icon(Icons.info_outline_rounded, color: AppUi.brandDeep),
+              leading: const Icon(Remix.information_fill, color: AppUi.brandDeep),
               title: Text(
                 'About Us',
                 style: openSansSemiBold.copyWith(
@@ -812,7 +813,7 @@ class _AppInfoAndSupportCard extends StatelessWidget {
             ),
             const Divider(height: 1, color: Colors.white12),
             ListTile(
-              leading: const Icon(Icons.mail_outline_rounded, color: AppUi.brandDeep),
+              leading: const Icon(Remix.mail_open_fill, color: AppUi.brandDeep),
               title: Text(
                 'Contact Us',
                 style: openSansSemiBold.copyWith(
