@@ -27,7 +27,7 @@ class HomeScreen extends GetView<HomeController> {
       body: SafeArea(
         child: CustomScrollView(
           physics: const ClampingScrollPhysics(),
-          cacheExtent: 200,
+          cacheExtent: 200.0,
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
@@ -54,6 +54,22 @@ class HomeScreen extends GetView<HomeController> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Settings',
+                      onPressed: () => Get.toNamed(Routes.userProfile),
+                      icon: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.settings_outlined,
+                          color: scheme.primary,
+                          size: 20,
+                        ),
                       ),
                     ),
                     IconButton(
