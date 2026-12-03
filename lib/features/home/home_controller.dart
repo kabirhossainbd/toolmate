@@ -4,6 +4,8 @@ import '../../core/features/feature_catalog.dart';
 import '../../core/features/feature_item.dart';
 
 class HomeController extends GetxController {
+  final currentNavIndex = 0.obs;
+
   List<String> get categories => FeatureCatalog.categories;
 
   List<FeatureItem> featuresFor(String category) =>
