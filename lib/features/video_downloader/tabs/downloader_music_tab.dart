@@ -2,15 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
+import '../../../routes/app_routes.dart';
+import '../../home/home_controller.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
+import '../widgets/downloader_progress_dialog.dart';
 
 const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0)
+final _kBracketRegex = RegExp(r'\s*\[.*?\]');
+final _kParenRegex = RegExp(r'\s*\(.*?\)$');
 
-class DownloaderMusicTab extends StatelessWidget {
+class DownloaderMusicTab extends StatefulWidget {
   final VideoDownloaderController controller;
 
   const DownloaderMusicTab({super.key, required this.controller});
+
+  @override
+  State<DownloaderMusicTab> createState() => _DownloaderMusicTabState();
+}
+
+class _DownloaderMusicTabState extends State<DownloaderMusicTab> {
+  String _selectedChip = 'All';
+
+  VideoDownloaderController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +36,7 @@ class DownloaderMusicTab extends StatelessWidget {
         _buildHeader(context, isDark),
         const SizedBox(height: 12),
 
-        // ── Filter Chips (All, Songs, Downloads) ───────────────────────────
+        // ── Animated Filter Chips (All, MP3, M4A, Recent) ──────────────────
         _buildFilterChips(context, isDark),
         const SizedBox(height: 12),
 
@@ -39,6 +53,16 @@ class DownloaderMusicTab extends StatelessWidget {
                   v.savePath.endsWith('.m4a') ||
                   v.savePath.endsWith('.mp3');
               if (!isAudio) return false;
+              if (_selectedChip == 'MP3' && !v.savePath.endsWith('.mp3')) {
+                return false;
+              }
+              if (_selectedChip == 'M4A' && !v.savePath.endsWith('.m4a')) {
+                return false;
+              }
+              if (_selectedChip == 'Recent') {
+                final cutoff = DateTime.now().subtract(const Duration(days: 7));
+                if (v.downloadDate.isBefore(cutoff)) return false;
+              }
               if (query.isNotEmpty) {
                 return v.title.toLowerCase().contains(query);
               }
@@ -112,9 +136,14 @@ class DownloaderMusicTab extends StatelessWidget {
             ],
           ),
           IconButton(
+            tooltip: 'Clear Music History',
             icon: Icon(Icons.delete_outline_rounded, color: isDark ? Colors.white70 : Colors.black54),
             onPressed: () {
-              controller.clearHistory();
+              if (controller.downloadHistory.isEmpty) {
+                Get.snackbar('My Music', 'No music history to clear');
+                return;
+              }
+              showClearHistoryDialog(context, controller.clearHistory);
             },
           ),
         ],
@@ -123,7 +152,7 @@ class DownloaderMusicTab extends StatelessWidget {
   }
 
   Widget _buildFilterChips(BuildContext context, bool isDark) {
-    final filters = ['All', 'Songs', 'Downloads'];
+    final filters = ['All', 'MP3', 'M4A', 'Recent'];
 
     return SizedBox(
       height: 36,
@@ -133,24 +162,38 @@ class DownloaderMusicTab extends StatelessWidget {
         itemCount: filters.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
-          final isSelected = i == 0;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? _kBlue
-                  : (isDark ? const Color(0xFF1A1F27) : Colors.white),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isSelected ? _kBlue : (isDark ? Colors.white12 : Colors.grey.shade300),
-              ),
-            ),
-            child: Text(
-              filters[i],
-              style: TextStyle(
-                color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                fontSize: 12,
+          final filter = filters[i];
+          final isSelected = _selectedChip == filter;
+          return GestureDetector(
+            onTap: () => setState(() => _selectedChip = filter),
+            child: AnimatedScale(
+              scale: isSelected ? 1.0 : 0.96,
+              duration: const Duration(milliseconds: 180),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? _kBlue
+                      : (isDark ? const Color(0xFF1A1F27) : Colors.white),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected
+                        ? _kBlue
+                        : (isDark ? Colors.white12 : Colors.grey.shade300),
+                  ),
+                ),
+                child: Text(
+                  filter,
+                  style: TextStyle(
+                    color: isSelected
+                        ? Colors.white
+                        : (isDark ? Colors.white70 : Colors.black87),
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontSize: 12,
+                  ),
+                ),
               ),
             ),
           );
@@ -160,7 +203,7 @@ class DownloaderMusicTab extends StatelessWidget {
   }
 
   Widget _buildSearchBar(BuildContext context, bool isDark) {
-    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
     final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
     final textColor = isDark ? Colors.white : Colors.black87;
     final hintColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
@@ -198,15 +241,14 @@ class DownloaderMusicTab extends StatelessWidget {
   }
 
   Widget _buildAudioTrackTile(BuildContext context, VideoModel audio, bool isDark) {
-    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
     final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
     final titleColor = isDark ? Colors.white : Colors.black87;
     final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
-    final fileSize = controller.getFileSize(audio.savePath);
     final cleanTitle = audio.title
-        .replaceAll(RegExp(r'\s*\[.*?\]'), '')
-        .replaceAll(RegExp(r'\s*\(.*?\)$'), '')
+        .replaceAll(_kBracketRegex, '')
+        .replaceAll(_kParenRegex, '')
         .trim();
 
     return Container(
@@ -235,10 +277,13 @@ class DownloaderMusicTab extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: openSansSemiBold.copyWith(color: titleColor, fontSize: 14),
           ),
-          subtitle: Text(
-            '$fileSize • ${audio.platform.isNotEmpty ? audio.platform : "MP3 Audio"}',
-            style: TextStyle(color: subtitleColor, fontSize: 11),
-          ),
+          subtitle: Obx(() {
+            final fileSize = controller.getFileSize(audio.savePath);
+            return Text(
+              '$fileSize • ${audio.platform.isNotEmpty ? audio.platform : "MP3 Audio"}',
+              style: TextStyle(color: subtitleColor, fontSize: 11),
+            );
+          }),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -258,13 +303,25 @@ class DownloaderMusicTab extends StatelessWidget {
                     color: isDark ? Colors.white54 : Colors.grey.shade600, size: 20),
                 color: isDark ? const Color(0xFF242B35) : Colors.white,
                 onSelected: (val) {
+                  if (val == 'details') showMediaDetailsDialog(context, controller, audio);
                   if (val == 'share') controller.shareVideo(audio);
+                  if (val == 'copy') controller.copyLink(audio);
                   if (val == 'delete') controller.deleteVideo(audio);
                 },
                 itemBuilder: (ctx) => [
                   PopupMenuItem(
+                    value: 'details',
+                    child: Text('Track Info',
+                        style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
+                  ),
+                  PopupMenuItem(
                     value: 'share',
                     child: Text('Share',
+                        style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
+                  ),
+                  PopupMenuItem(
+                    value: 'copy',
+                    child: Text('Copy Link',
                         style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
                   ),
                   const PopupMenuItem(
@@ -285,7 +342,12 @@ class DownloaderMusicTab extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: GestureDetector(
         onTap: () {
-          controller.currentTab.value = 0; // Switch to Insert Link tab
+          if (Get.currentRoute == Routes.home &&
+              Get.isRegistered<HomeController>()) {
+            Get.find<HomeController>().changeTab(1);
+          } else {
+            controller.changeTab(0);
+          }
         },
         child: Container(
           width: double.infinity,

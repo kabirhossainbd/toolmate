@@ -50,7 +50,7 @@ class ShareIntentService {
 
     // Ensure VideoDownloaderController is registered
     if (!Get.isRegistered<VideoDownloaderController>()) {
-      Get.put(VideoDownloaderController());
+      Get.put(VideoDownloaderController(), permanent: true);
     }
 
     final controller = Get.find<VideoDownloaderController>();

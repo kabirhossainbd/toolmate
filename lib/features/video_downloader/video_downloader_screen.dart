@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon/remixicon.dart';
-import 'package:water_drop_nav_bar/water_drop_nav_bar.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/style.dart';
+import '../../core/widgets/liquid_nav_bar.dart';
+import '../../core/widgets/smooth_tab_body.dart';
 import '../../routes/app_routes.dart';
 import 'tabs/downloader_downloads_tab.dart';
 import 'tabs/downloader_home_tab.dart';
@@ -18,6 +19,12 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
 
   @override
   Widget build(BuildContext context) {
+    final tabs = [
+      DownloaderHomeTab(controller: controller),
+      DownloaderDownloadsTab(controller: controller),
+      DownloaderMusicTab(controller: controller),
+    ];
+
     return AppUi.gradientScaffold(
       context: context,
       appBar: _buildAppBar(context),
@@ -26,19 +33,14 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
         bottom: false,
         child: Column(
           children: [
-            // ── Main Body PageView with Silky Smooth Transitions ──────────────
+            // ── Main Body with Pre-warmed Smooth Tab Transitions ──────────────
             Expanded(
-              child: PageView(
-                controller: controller.downloaderPageController,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (index) {
-                  controller.currentTab.value = index;
-                },
-                children: [
-                  DownloaderHomeTab(controller: controller),
-                  DownloaderDownloadsTab(controller: controller),
-                  DownloaderMusicTab(controller: controller),
-                ],
+              child: Obx(
+                () => SmoothTabBody(
+                  currentIndex: controller.currentTab.value,
+                  prewarmIndices: const [1],
+                  children: tabs,
+                ),
               ),
             ),
 
@@ -99,37 +101,53 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
 
   Widget _buildBottomNavigationBar(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final navBg = isDark ? const Color(0xFF141923) : Colors.white;
+    final navBg = isDark ? const Color(0xFF131822) : Colors.white;
 
-    return Obx(() {
-      final current = controller.currentTab.value;
-      return ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        child: WaterDropNavBar(
-          backgroundColor: navBg,
-          waterDropColor: _kBlue,
-          bottomPadding: 8.0,
-          iconSize: 26.0,
-          selectedIndex: current,
-          onItemSelected: (index) {
-            controller.changeTab(index);
-          },
-          barItems: [
-            BarItem(
-              filledIcon: Remix.links_fill,
-              outlinedIcon: Remix.links_line,
-            ),
-            BarItem(
-              filledIcon: Remix.download_2_fill,
-              outlinedIcon: Remix.download_2_line,
-            ),
-            BarItem(
-              filledIcon: Remix.music_2_fill,
-              outlinedIcon: Remix.music_2_line,
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, -4),
             ),
           ],
         ),
-      );
-    });
+        child: Obx(() {
+          final current = controller.currentTab.value;
+          return ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            child: LiquidNavBar(
+              backgroundColor: navBg,
+              waterDropColor: _kBlue,
+              inactiveIconColor: isDark
+                  ? Colors.white54
+                  : _kBlue.withValues(alpha: 0.65),
+              contentHeight: 49.0,
+              bottomPadding: 14.0,
+              iconSize: 25.0,
+              selectedIndex: current,
+              onItemSelected: controller.changeTab,
+              items: const [
+                LiquidNavItem(
+                  filledIcon: Remix.links_fill,
+                  outlinedIcon: Remix.links_line,
+                ),
+                LiquidNavItem(
+                  filledIcon: Remix.download_2_fill,
+                  outlinedIcon: Remix.download_2_line,
+                ),
+                LiquidNavItem(
+                  filledIcon: Remix.music_2_fill,
+                  outlinedIcon: Remix.music_2_line,
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
   }
 }

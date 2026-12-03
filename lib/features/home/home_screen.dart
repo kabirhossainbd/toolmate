@@ -6,13 +6,15 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:remixicon/remixicon.dart';
-import 'package:water_drop_nav_bar/water_drop_nav_bar.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/features/feature_item.dart';
 import '../../core/style.dart';
+import '../../core/widgets/liquid_nav_bar.dart';
+import '../../core/widgets/smooth_tab_body.dart';
 import '../../routes/app_routes.dart';
+import '../user_profile/user_profile_controller.dart';
 import '../user_profile/user_profile_model.dart';
 import '../user_profile/user_profile_screen.dart';
 import '../video_downloader/tabs/downloader_home_tab.dart';
@@ -25,7 +27,7 @@ class HomeScreen extends GetView<HomeController> {
 
   void _ensureDownloaderController() {
     if (!Get.isRegistered<VideoDownloaderController>()) {
-      Get.put(VideoDownloaderController());
+      Get.put(VideoDownloaderController(), permanent: true);
     }
   }
 
@@ -34,6 +36,12 @@ class HomeScreen extends GetView<HomeController> {
     _ensureDownloaderController();
     final downloaderController = Get.find<VideoDownloaderController>();
     final scheme = Theme.of(context).colorScheme;
+    final tabs = [
+      _buildHomeHubTab(context, scheme),
+      DownloaderHomeTab(controller: downloaderController),
+      DownloaderMusicTab(controller: downloaderController),
+      const UserProfileScreen(showBackButton: false),
+    ];
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -41,20 +49,14 @@ class HomeScreen extends GetView<HomeController> {
         bottom: false,
         child: Column(
           children: [
-            // ── Main Body PageView with Silky Smooth Transitions ──────────────
+            // ── Main Body with Pre-warmed Smooth Tab Transitions ──────────────
             Expanded(
-              child: PageView(
-                controller: controller.pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (index) {
-                  controller.currentNavIndex.value = index;
-                },
-                children: [
-                  _buildHomeHubTab(context, scheme),
-                  DownloaderHomeTab(controller: downloaderController),
-                  DownloaderMusicTab(controller: downloaderController),
-                  const UserProfileScreen(),
-                ],
+              child: Obx(
+                () => SmoothTabBody(
+                  currentIndex: controller.currentNavIndex.value,
+                  prewarmIndices: const [1],
+                  children: tabs,
+                ),
               ),
             ),
 
@@ -69,7 +71,6 @@ class HomeScreen extends GetView<HomeController> {
   Widget _buildHomeHubTab(BuildContext context, ColorScheme scheme) {
     return CustomScrollView(
       physics: const ClampingScrollPhysics(),
-      cacheExtent: 200.0,
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
@@ -96,22 +97,6 @@ class HomeScreen extends GetView<HomeController> {
                         ),
                       ),
                     ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () => Get.toNamed(Routes.userProfile),
-                  icon: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.settings_outlined,
-                      color: scheme.primary,
-                      size: 20,
-                    ),
                   ),
                 ),
                 IconButton(
@@ -192,42 +177,58 @@ class HomeScreen extends GetView<HomeController> {
 
   Widget _buildBottomNavigationBar(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final navBg = isDark ? const Color(0xFF141923) : Colors.white;
+    final navBg = isDark ? const Color(0xFF131822) : Colors.white;
 
-    return Obx(() {
-      final current = controller.currentNavIndex.value;
-      return ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        child: WaterDropNavBar(
-          backgroundColor: navBg,
-          waterDropColor: AppUi.brandDeep,
-          bottomPadding: 8.0,
-          iconSize: 26.0,
-          selectedIndex: current,
-          onItemSelected: (index) {
-            controller.changeTab(index);
-          },
-          barItems: [
-            BarItem(
-              filledIcon: Remix.home_5_fill,
-              outlinedIcon: Remix.home_5_line,
-            ),
-            BarItem(
-              filledIcon: Remix.download_2_fill,
-              outlinedIcon: Remix.download_2_line,
-            ),
-            BarItem(
-              filledIcon: Remix.music_2_fill,
-              outlinedIcon: Remix.music_2_line,
-            ),
-            BarItem(
-              filledIcon: Remix.settings_4_fill,
-              outlinedIcon: Remix.settings_4_line,
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, -4),
             ),
           ],
         ),
-      );
-    });
+        child: Obx(() {
+          final current = controller.currentNavIndex.value;
+          return ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            child: LiquidNavBar(
+              backgroundColor: navBg,
+              waterDropColor: AppUi.brandDeep,
+              inactiveIconColor: isDark
+                  ? Colors.white54
+                  : AppUi.brandDeep.withValues(alpha: 0.65),
+              contentHeight: 49.0,
+              bottomPadding: 14.0,
+              iconSize: 25.0,
+              selectedIndex: current,
+              onItemSelected: controller.changeTab,
+              items: const [
+                LiquidNavItem(
+                  filledIcon: Remix.home_5_fill,
+                  outlinedIcon: Remix.home_5_line,
+                ),
+                LiquidNavItem(
+                  filledIcon: Remix.download_2_fill,
+                  outlinedIcon: Remix.download_2_line,
+                ),
+                LiquidNavItem(
+                  filledIcon: Remix.music_2_fill,
+                  outlinedIcon: Remix.music_2_line,
+                ),
+                LiquidNavItem(
+                  filledIcon: Remix.settings_4_fill,
+                  outlinedIcon: Remix.settings_4_line,
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
   }
 }
 
@@ -238,35 +239,97 @@ class _WelcomeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: AppUi.brandHero,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppUi.softGlow(AppUi.brandBlue, opacity: 0.3),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: AppUi.softGlow(AppUi.brandBlue, opacity: 0.32),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Text(
-            'welcome_title'.tr,
-            style: openSansBold.copyWith(color: Colors.white, fontSize: 18),
+          Positioned(
+            right: -24,
+            top: -28,
+            child: Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            'welcome_body'.tr,
-            style: openSansRegular.copyWith(
-              color: Colors.white.withValues(alpha: 0.88),
-              fontSize: 12.5,
-              height: 1.35,
+          Positioned(
+            right: 28,
+            bottom: -36,
+            child: Container(
+              width: 82,
+              height: 82,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.06),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Colors.white,
+                        size: 12,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'ALL-IN-ONE TOOLKIT',
+                        style: openSansBold.copyWith(
+                          color: Colors.white,
+                          fontSize: 10,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'welcome_title'.tr,
+                  style: openSansExtraBold.copyWith(
+                    color: Colors.white,
+                    fontSize: 19,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'welcome_body'.tr,
+                  style: openSansRegular.copyWith(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
     )
         .animate()
-        .fade(duration: 400.ms)
-        .scale(begin: const Offset(0.97, 0.97), duration: 400.ms)
-        .shimmer(duration: 1500.ms, color: Colors.white24);
+        .fade(duration: 320.ms)
+        .scale(begin: const Offset(0.97, 0.97), duration: 320.ms)
+        .shimmer(duration: 1400.ms, color: Colors.white24);
   }
 }
 
@@ -280,81 +343,103 @@ class _FeatureGridCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1A1F27) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
 
-    return Material(
-      color: cardBg,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: scheme.outline.withValues(alpha: isDark ? 0.12 : 0.08),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: AppUi.accentGradient(feature.color),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: AppUi.softGlow(feature.color, opacity: 0.35),
+      child: Material(
+        color: cardBg,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: scheme.outline.withValues(alpha: isDark ? 0.12 : 0.08),
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: AppUi.accentGradient(feature.color),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: AppUi.softGlow(feature.color, opacity: 0.35),
+                      ),
+                      child: Center(
+                        child: FaIcon(feature.icon, size: 18, color: Colors.white),
+                      ),
                     ),
-                    child: Center(
-                      child: FaIcon(feature.icon, size: 18, color: Colors.white),
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: feature.color.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.arrow_outward_rounded,
+                        size: 15,
+                        color: feature.color,
+                      ),
                     ),
-                  ),
-                  Icon(
-                    Icons.arrow_outward_rounded,
-                    size: 18,
-                    color: feature.color,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    feature.title.tr,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: openSansBold.copyWith(
-                      fontSize: 14,
-                      color: scheme.onSurface,
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      feature.title.tr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: openSansBold.copyWith(
+                        fontSize: 14,
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    feature.subtitle.tr,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: openSansRegular.copyWith(
-                      fontSize: 11,
-                      color: scheme.onSurface.withValues(alpha: 0.55),
+                    const SizedBox(height: 3),
+                    Text(
+                      feature.subtitle.tr,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: openSansRegular.copyWith(
+                        fontSize: 11,
+                        height: 1.3,
+                        color: scheme.onSurface.withValues(alpha: 0.58),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     )
         .animate()
-        .fade(duration: 350.ms)
-        .scale(begin: const Offset(0.95, 0.95), duration: 350.ms);
+        .fade(duration: 280.ms)
+        .scale(begin: const Offset(0.96, 0.96), duration: 280.ms);
   }
 }
 
@@ -363,26 +448,48 @@ class _ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Get.isRegistered<UserProfileController>()) {
+      final profileController = Get.find<UserProfileController>();
+      return Obx(() {
+        final profile = profileController.profile.value;
+        final imgFile = profileController.profileImageFile;
+        return _buildAvatar(imgFile, profile.name);
+      });
+    }
+
     UserProfileModel? profile;
     try {
-      final box = Hive.box<UserProfileModel>(AppConstants.boxUserProfile);
-      if (box.isNotEmpty) profile = box.getAt(0);
+      if (Hive.isBoxOpen(AppConstants.boxUserProfile)) {
+        final box = Hive.box<UserProfileModel>(AppConstants.boxUserProfile);
+        if (box.isNotEmpty) profile = box.getAt(0);
+      }
     } catch (_) {}
 
     final imgPath = profile?.imagePath;
-    final hasImage = imgPath != null && File(imgPath).existsSync();
-    final name = profile?.name ?? '';
+    final imgFile =
+        imgPath != null && File(imgPath).existsSync() ? File(imgPath) : null;
+    return _buildAvatar(imgFile, profile?.name ?? '');
+  }
 
-    return CircleAvatar(
-      radius: 18,
-      backgroundColor: AppUi.brandBlue,
-      backgroundImage: hasImage ? FileImage(File(imgPath)) : null,
-      child: !hasImage
-          ? Text(
-              name.isNotEmpty ? name[0].toUpperCase() : 'U',
-              style: openSansBold.copyWith(color: Colors.white, fontSize: 13),
-            )
-          : null,
+  Widget _buildAvatar(File? imgFile, String name) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppUi.accentGradient(AppUi.brandBlue),
+        boxShadow: AppUi.softGlow(AppUi.brandBlue, opacity: 0.25),
+      ),
+      child: CircleAvatar(
+        radius: 17,
+        backgroundColor: const Color(0xFF141923),
+        backgroundImage: imgFile != null ? FileImage(imgFile) : null,
+        child: imgFile == null
+            ? Text(
+                name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                style: openSansBold.copyWith(color: Colors.white, fontSize: 13),
+              )
+            : null,
+      ),
     );
   }
 }

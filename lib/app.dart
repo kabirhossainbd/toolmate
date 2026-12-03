@@ -10,6 +10,7 @@ import 'core/settings/app_settings_controller.dart';
 import 'core/settings/app_translations.dart';
 import 'core/theme.dart';
 import 'features/notification_history/notification_history_controller.dart';
+import 'features/video_downloader/video_downloader_controller.dart';
 import 'routes/app_pages.dart';
 
 /// Starts the real UI after [main] has already painted a frame.
@@ -45,6 +46,9 @@ class _MyAppState extends State<MyApp> {
     }
     if (Get.isRegistered<AppSettingsController>()) {
       Get.find<AppSettingsController>().reloadFromBox();
+    }
+    if (Get.isRegistered<VideoDownloaderController>()) {
+      Get.find<VideoDownloaderController>().reloadPreferences();
     }
     if (!Get.isRegistered<NotificationHistoryController>()) {
       Get.put(NotificationHistoryController(), permanent: true);

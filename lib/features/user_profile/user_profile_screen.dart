@@ -11,7 +11,9 @@ import '../video_downloader/video_downloader_controller.dart';
 import 'user_profile_controller.dart';
 
 class UserProfileScreen extends StatelessWidget {
-  const UserProfileScreen({super.key});
+  final bool showBackButton;
+
+  const UserProfileScreen({super.key, this.showBackButton = true});
 
   void _ensureController() {
     if (!Get.isRegistered<UserProfileController>()) {
@@ -38,10 +40,16 @@ class UserProfileScreen extends StatelessWidget {
               pinned: true,
               stretch: true,
               backgroundColor: AppUi.brandDeep,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-                onPressed: () => Get.back(),
-              ),
+              automaticallyImplyLeading: showBackButton,
+              leading: showBackButton
+                  ? IconButton(
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        color: Colors.white,
+                      ),
+                      onPressed: () => Get.back(),
+                    )
+                  : null,
               title: Text(
                 'Settings',
                 style: openSansBold.copyWith(
@@ -122,18 +130,18 @@ class UserProfileScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     _buildMyProfileTileCard(context, controller, profile, imgFile, isDark)
                         .animate()
-                        .fade(duration: 400.ms, delay: 100.ms)
-                        .slideY(begin: 0.2, end: 0, duration: 400.ms, delay: 100.ms),
+                        .fade(duration: 240.ms, delay: 40.ms)
+                        .slideY(begin: 0.08, end: 0, duration: 240.ms, delay: 40.ms),
 
                     const SizedBox(height: 24),
 
-                    // 2. App & Downloader Preferences
-                    const _SectionLabel(label: 'App & Downloader Preferences'),
+                    // 2. Download Settings
+                    const _SectionLabel(label: 'Download Settings'),
                     const SizedBox(height: 10),
                     const _DownloaderSettingsCard()
                         .animate()
-                        .fade(duration: 400.ms, delay: 200.ms)
-                        .slideY(begin: 0.2, end: 0, duration: 400.ms, delay: 200.ms),
+                        .fade(duration: 240.ms, delay: 80.ms)
+                        .slideY(begin: 0.08, end: 0, duration: 240.ms, delay: 80.ms),
 
                     const SizedBox(height: 24),
 
@@ -142,13 +150,13 @@ class UserProfileScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     const _ThemePickerCard()
                         .animate()
-                        .fade(duration: 400.ms, delay: 300.ms)
-                        .slideY(begin: 0.2, end: 0, duration: 400.ms, delay: 300.ms),
+                        .fade(duration: 240.ms, delay: 120.ms)
+                        .slideY(begin: 0.08, end: 0, duration: 240.ms, delay: 120.ms),
                     const SizedBox(height: 12),
                     const _LanguagePickerCard()
                         .animate()
-                        .fade(duration: 400.ms, delay: 350.ms)
-                        .slideY(begin: 0.2, end: 0, duration: 400.ms, delay: 350.ms),
+                        .fade(duration: 240.ms, delay: 150.ms)
+                        .slideY(begin: 0.08, end: 0, duration: 240.ms, delay: 150.ms),
 
                     const SizedBox(height: 24),
 
@@ -157,16 +165,16 @@ class UserProfileScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     const _AppInfoAndSupportCard()
                         .animate()
-                        .fade(duration: 400.ms, delay: 400.ms)
-                        .slideY(begin: 0.2, end: 0, duration: 400.ms, delay: 400.ms),
+                        .fade(duration: 240.ms, delay: 180.ms)
+                        .slideY(begin: 0.08, end: 0, duration: 240.ms, delay: 180.ms),
 
                     const SizedBox(height: 24),
 
                     // 5. Share App Button
                     const _ShareAppButton()
                         .animate()
-                        .fade(duration: 400.ms, delay: 450.ms)
-                        .slideY(begin: 0.2, end: 0, duration: 400.ms, delay: 450.ms),
+                        .fade(duration: 240.ms, delay: 200.ms)
+                        .slideY(begin: 0.08, end: 0, duration: 240.ms, delay: 200.ms),
                   ],
                 ),
               ),
@@ -184,7 +192,7 @@ class UserProfileScreen extends StatelessWidget {
     dynamic imgFile,
     bool isDark,
   ) {
-    final cardBg = isDark ? const Color(0xFF1E1E2E) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
 
     return Container(
       decoration: BoxDecoration(
@@ -381,7 +389,7 @@ class _ThemePickerCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+        color: isDark ? const Color(0xFF161B24) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -470,7 +478,7 @@ class _LanguagePickerCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+        color: isDark ? const Color(0xFF161B24) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -603,7 +611,7 @@ class _DownloaderSettingsCard extends StatelessWidget {
 
   void _ensureDownloaderController() {
     if (!Get.isRegistered<VideoDownloaderController>()) {
-      Get.put(VideoDownloaderController());
+      Get.put(VideoDownloaderController(), permanent: true);
     }
   }
 
@@ -613,47 +621,247 @@ class _DownloaderSettingsCard extends StatelessWidget {
     final controller = Get.find<VideoDownloaderController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final dividerColor = isDark ? Colors.white10 : Colors.grey.shade200;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+        color: isDark ? const Color(0xFF161B24) : Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.grey.shade200,
+        ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
         child: Column(
           children: [
-            ListTile(
-              leading: const Icon(Remix.star_fill, color: Color(0xFFFFB300)),
-              title: Text(
-                'Rate Our App',
-                style: openSansSemiBold.copyWith(
-                  fontSize: 14,
-                  color: isDark ? Colors.white : Colors.black87,
+            Obx(() {
+              final fmt = controller.defaultFormat.value;
+              return Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  children: [
+                    const _SettingsIconBadge(
+                      icon: Remix.file_download_fill,
+                      color: AppUi.brandDeep,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Default Format',
+                            style: openSansSemiBold.copyWith(
+                              fontSize: 14,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            fmt == 'audio'
+                                ? 'Audio (${controller.defaultAudioType.value.toUpperCase()})'
+                                : 'Video (MP4)',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : const Color(0xFFF1F4F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _MiniFormatPill(
+                            label: 'MP4',
+                            selected: fmt == 'video',
+                            isDark: isDark,
+                            onTap: () => controller.setDefaultFormat('video'),
+                          ),
+                          _MiniFormatPill(
+                            label: 'MP3',
+                            selected: fmt == 'audio',
+                            isDark: isDark,
+                            onTap: () => controller.setDefaultFormat('audio'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              subtitle: const Text(
-                'If you like our app, please rate us',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-              onTap: () {
-                Get.snackbar('Thank You!', 'App rating opened');
-              },
-            ),
-            const Divider(height: 1, color: Colors.white12),
+              );
+            }),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
+            Obx(() {
+              final quality = controller.defaultQuality.value;
+              return Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  children: [
+                    const _SettingsIconBadge(
+                      icon: Remix.hd_fill,
+                      color: AppUi.brandDeep,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Default Video Quality',
+                            style: openSansSemiBold.copyWith(
+                              fontSize: 14,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Preferred resolution: $quality',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _SettingsDropdownPill<String>(
+                      value: quality,
+                      isDark: isDark,
+                      items: VideoDownloaderController.qualityOptions
+                          .map((q) => DropdownMenuItem(value: q, child: Text(q)))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) controller.setDefaultQuality(val);
+                      },
+                    ),
+                  ],
+                ),
+              );
+            }),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
+            Obx(() {
+              final audioQual = controller.defaultAudioQuality.value;
+              final audioType = controller.defaultAudioType.value;
+              return Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const _SettingsIconBadge(
+                          icon: Remix.headphone_fill,
+                          color: AppUi.brandDeep,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Audio Quality & Type',
+                                style: openSansSemiBold.copyWith(
+                                  fontSize: 14,
+                                  color: isDark ? Colors.white : Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${audioType.toUpperCase()} • $audioQual',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _SettingsDropdownPill<String>(
+                              value: audioType,
+                              isDark: isDark,
+                              isExpanded: true,
+                              items: VideoDownloaderController.audioTypeOptions
+                                  .map(
+                                    (t) => DropdownMenuItem(
+                                      value: t,
+                                      child: Text(t.toUpperCase()),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  controller.setDefaultAudioType(val);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _SettingsDropdownPill<String>(
+                              value: audioQual,
+                              isDark: isDark,
+                              isExpanded: true,
+                              items: VideoDownloaderController.audioQualityOptions
+                                  .map(
+                                    (q) => DropdownMenuItem(
+                                      value: q,
+                                      child: Text(q),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  controller.setDefaultAudioQuality(val);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
             Obx(() => SwitchListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                   value: controller.isNotificationsEnabled.value,
-                  onChanged: (val) => controller.isNotificationsEnabled.value = val,
+                  onChanged: controller.setNotificationsEnabled,
                   title: Text(
-                    'Notifications',
+                    'Download Notifications',
                     style: openSansSemiBold.copyWith(
                       fontSize: 14,
                       color: isDark ? Colors.white : Colors.black87,
@@ -661,15 +869,21 @@ class _DownloaderSettingsCard extends StatelessWidget {
                   ),
                   subtitle: const Text(
                     'Get notified about downloads & updates',
-                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey),
                   ),
-                  secondary: const Icon(Remix.notification_2_fill, color: AppUi.brandDeep),
-                  activeThumbColor: AppUi.brandDeep,
+                  secondary: const _SettingsIconBadge(
+                    icon: Remix.notification_2_fill,
+                    color: AppUi.brandDeep,
+                  ),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppUi.brandDeep,
                 )),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
             Obx(() => SwitchListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                   value: controller.isAutoDownloadEnabled.value,
-                  onChanged: (val) => controller.isAutoDownloadEnabled.value = val,
+                  onChanged: controller.setAutoDownloadEnabled,
                   title: Text(
                     'Auto Download',
                     style: openSansSemiBold.copyWith(
@@ -679,14 +893,52 @@ class _DownloaderSettingsCard extends StatelessWidget {
                   ),
                   subtitle: const Text(
                     'Start download automatically on link paste',
-                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey),
                   ),
-                  secondary: const Icon(Remix.download_cloud_2_fill, color: AppUi.brandDeep),
-                  activeThumbColor: AppUi.brandDeep,
+                  secondary: const _SettingsIconBadge(
+                    icon: Remix.download_cloud_2_fill,
+                    color: AppUi.brandDeep,
+                  ),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppUi.brandDeep,
                 )),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
+            Obx(() {
+              final toGallery = controller.saveToGallery.value;
+              return SwitchListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                value: toGallery,
+                onChanged: controller.setSaveToGallery,
+                title: Text(
+                  'Save to Photos Gallery',
+                  style: openSansSemiBold.copyWith(
+                    fontSize: 14,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                subtitle: Text(
+                  toGallery
+                      ? 'Saving media to Photos Gallery (ToolMate)'
+                      : 'Saving media to app private storage',
+                  style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                ),
+                secondary: const _SettingsIconBadge(
+                  icon: Remix.folder_3_fill,
+                  color: AppUi.brandDeep,
+                ),
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppUi.brandDeep,
+              );
+            }),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
             ListTile(
-              leading: const Icon(Remix.history_fill, color: AppUi.brandDeep),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              leading: const _SettingsIconBadge(
+                icon: Remix.history_fill,
+                color: AppUi.brandDeep,
+              ),
               title: Text(
                 'Download History',
                 style: openSansSemiBold.copyWith(
@@ -696,21 +948,30 @@ class _DownloaderSettingsCard extends StatelessWidget {
               ),
               subtitle: const Text(
                 'View and manage your past downloads',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11.5, color: Colors.grey),
               ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+              trailing: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 14,
+                color: Colors.grey,
+              ),
               onTap: () {
                 if (Get.currentRoute == Routes.videoDownloader) {
                   Get.back();
                 } else {
                   Get.toNamed(Routes.videoDownloader);
                 }
-                controller.currentTab.value = 1; // Downloads tab
+                controller.changeTab(1); // Downloads tab
               },
             ),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
             Obx(() => ListTile(
-                  leading: const Icon(Remix.delete_bin_6_fill, color: AppUi.brandDeep),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                  leading: const _SettingsIconBadge(
+                    icon: Remix.delete_bin_6_fill,
+                    color: AppUi.brandDeep,
+                  ),
                   title: Text(
                     'Clear Downloader Cache',
                     style: openSansSemiBold.copyWith(
@@ -720,33 +981,32 @@ class _DownloaderSettingsCard extends StatelessWidget {
                   ),
                   subtitle: Text(
                     'Current cache: ${controller.cacheSizeMB.value} MB',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    style: const TextStyle(fontSize: 11.5, color: Colors.grey),
                   ),
-                  trailing: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
+                  trailing: TextButton(
+                    style: TextButton.styleFrom(
                       backgroundColor: AppUi.brandDeep,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     onPressed: controller.clearAppCache,
-                    child: const Text('Clear', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    child: Text(
+                      'Clear',
+                      style: openSansBold.copyWith(
+                        color: Colors.white,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 )),
-            const Divider(height: 1, color: Colors.white12),
-            ListTile(
-              leading: const Icon(Remix.folder_3_fill, color: AppUi.brandDeep),
-              title: Text(
-                'Download Location',
-                style: openSansSemiBold.copyWith(
-                  fontSize: 14,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
-              ),
-              subtitle: const Text(
-                'Save files to Photos Gallery',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-              trailing: const Icon(Icons.check_circle_rounded, color: Color(0xFF00E676), size: 18),
-            ),
           ],
         ),
       ),
@@ -761,25 +1021,61 @@ class _AppInfoAndSupportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final dividerColor = isDark ? Colors.white10 : Colors.grey.shade200;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+        color: isDark ? const Color(0xFF161B24) : Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.grey.shade200,
+        ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
         child: Column(
           children: [
             ListTile(
-              leading: const Icon(Remix.shield_user_fill, color: AppUi.brandDeep),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              leading: const _SettingsIconBadge(
+                icon: Remix.star_fill,
+                color: Color(0xFFFFB300),
+              ),
+              title: Text(
+                'Rate Our App',
+                style: openSansSemiBold.copyWith(
+                  fontSize: 14,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
+              subtitle: const Text(
+                'If you like our app, please rate us',
+                style: TextStyle(fontSize: 11.5, color: Colors.grey),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+              onTap: () {
+                Get.snackbar('Thank You!', 'App rating opened');
+              },
+            ),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
+            ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              leading: const _SettingsIconBadge(
+                icon: Remix.shield_user_fill,
+                color: AppUi.brandDeep,
+              ),
               title: Text(
                 'Privacy Policy',
                 style: openSansSemiBold.copyWith(
@@ -789,14 +1085,19 @@ class _AppInfoAndSupportCard extends StatelessWidget {
               ),
               subtitle: const Text(
                 'Read our privacy policy & data safety',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11.5, color: Colors.grey),
               ),
               trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
               onTap: () {},
             ),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
             ListTile(
-              leading: const Icon(Remix.information_fill, color: AppUi.brandDeep),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              leading: const _SettingsIconBadge(
+                icon: Remix.information_fill,
+                color: AppUi.brandDeep,
+              ),
               title: Text(
                 'About Us',
                 style: openSansSemiBold.copyWith(
@@ -806,14 +1107,19 @@ class _AppInfoAndSupportCard extends StatelessWidget {
               ),
               subtitle: const Text(
                 'Toolmate v1.0.0 — All-in-one utilities',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11.5, color: Colors.grey),
               ),
               trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
               onTap: () {},
             ),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, indent: 62, endIndent: 14, color: dividerColor),
             ListTile(
-              leading: const Icon(Remix.mail_open_fill, color: AppUi.brandDeep),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              leading: const _SettingsIconBadge(
+                icon: Remix.mail_open_fill,
+                color: AppUi.brandDeep,
+              ),
               title: Text(
                 'Contact Us',
                 style: openSansSemiBold.copyWith(
@@ -871,6 +1177,116 @@ class _ShareAppButton extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SettingsIconBadge extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+
+  const _SettingsIconBadge({required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.1),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, color: color, size: 19),
+    );
+  }
+}
+
+class _MiniFormatPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _MiniFormatPill({
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppUi.brandDeep : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          style: openSansBold.copyWith(
+            fontSize: 11.5,
+            color: selected
+                ? Colors.white
+                : (isDark ? Colors.white60 : Colors.black54),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsDropdownPill<T> extends StatelessWidget {
+  final T value;
+  final bool isDark;
+  final bool isExpanded;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  const _SettingsDropdownPill({
+    required this.value,
+    required this.isDark,
+    this.isExpanded = false,
+    required this.items,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : const Color(0xFFF1F4F9),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.grey.shade200,
+        ),
+      ),
+      child: DropdownButton<T>(
+        value: value,
+        isDense: true,
+        isExpanded: isExpanded,
+        underline: const SizedBox.shrink(),
+        icon: Icon(
+          Icons.keyboard_arrow_down_rounded,
+          size: 16,
+          color: AppUi.brandDeep,
+        ),
+        dropdownColor: isDark ? const Color(0xFF242B35) : Colors.white,
+        style: openSansBold.copyWith(
+          color: AppUi.brandDeep,
+          fontSize: 12,
+        ),
+        items: items,
+        onChanged: onChanged,
       ),
     );
   }

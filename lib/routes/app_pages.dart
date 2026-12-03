@@ -127,7 +127,9 @@ class AppPages {
       name: Routes.videoDownloader,
       page: () => const VideoDownloaderScreen(),
       bind: () {
-        Get.put(VideoDownloaderController());
+        if (!Get.isRegistered<VideoDownloaderController>()) {
+          Get.put(VideoDownloaderController(), permanent: true);
+        }
       },
     ),
     _page(

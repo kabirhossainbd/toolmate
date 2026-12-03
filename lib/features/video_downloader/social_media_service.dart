@@ -165,7 +165,13 @@ class SocialMediaService {
         path.endsWith('.gif');
   }
 
-  Future<MediaResolveResult> resolve(String url) async {
+  Future<MediaResolveResult> resolve(
+    String url, {
+    bool audioOnly = false,
+    String videoQuality = '1080',
+    String audioBitrate = '320',
+    String audioFormat = 'mp3',
+  }) async {
     final trimmed = url.trim();
     final uri = Uri.tryParse(trimmed);
     if (trimmed.isEmpty || uri == null || !uri.hasScheme) {
@@ -183,26 +189,36 @@ class SocialMediaService {
 
     // YouTube: local extractor first, then Cobalt if muxed streams are missing.
     if (platform == 'YouTube') {
-      final yt = await _resolveYouTube(trimmed);
+      final yt = await _resolveYouTube(trimmed, audioOnly: audioOnly);
       if (yt.isSuccess) return yt;
     }
 
     // TikTok: try public TikWM-style extractor first (no Cobalt auth needed).
     if (platform == 'TikTok') {
-      final tt = await _resolveTikTok(trimmed);
+      final tt = await _resolveTikTok(trimmed, audioOnly: audioOnly);
       if (tt.isSuccess) return tt;
       // Fall through to Cobalt if it fails.
     }
 
     // Facebook: try legacy v7 endpoint first (handles share/v and share/r links).
     if (platform == 'Facebook') {
-      final fb = await _resolveV7Fallback(trimmed, platform);
+      final fb = await _resolveV7Fallback(
+        trimmed,
+        platform,
+        audioOnly: audioOnly,
+        videoQuality: videoQuality,
+      );
       if (fb != null && fb.isSuccess) return fb;
     }
 
     // Best-effort fallback for other platforms.
     if (platform != 'YouTube' && platform != 'Facebook') {
-      final v7 = await _resolveV7Fallback(trimmed, platform);
+      final v7 = await _resolveV7Fallback(
+        trimmed,
+        platform,
+        audioOnly: audioOnly,
+        videoQuality: videoQuality,
+      );
       if (v7 != null && v7.isSuccess) return v7;
     }
 
@@ -212,7 +228,14 @@ class SocialMediaService {
       if (tw.isSuccess) return tw;
     }
 
-    final cobalt = await _resolveCobalt(trimmed, platform);
+    final cobalt = await _resolveCobalt(
+      trimmed,
+      platform,
+      audioOnly: audioOnly,
+      videoQuality: videoQuality,
+      audioBitrate: audioBitrate,
+      audioFormat: audioFormat,
+    );
     if (cobalt.isSuccess) return cobalt;
 
     if (platform == 'YouTube') {
@@ -278,7 +301,10 @@ class SocialMediaService {
     return q.name;
   }
 
-  Future<MediaResolveResult> _resolveYouTube(String url) async {
+  Future<MediaResolveResult> _resolveYouTube(
+    String url, {
+    bool audioOnly = false,
+  }) async {
     final yt = YoutubeExplode();
     try {
       final video = await yt.videos.get(url);
@@ -330,25 +356,39 @@ class SocialMediaService {
         }
       }
 
-      // Audio streams (Audio M4A / MP3)
-      final audioStreams = manifest.audioOnly;
-      if (audioStreams.isNotEmpty) {
-        final bestAudio = audioStreams.withHighestBitrate();
-        final kbits = (bestAudio.bitrate.bitsPerSecond / 1000).round();
-        streams.add(
-          StreamOption(
-            qualityLabel: 'Audio Track (${kbits}kbps M4A)',
-            container: 'm4a',
-            url: bestAudio.url.toString(),
-            sizeBytes: bestAudio.size.totalBytes,
-            bitrate: bestAudio.bitrate.bitsPerSecond,
-            isAudioOnly: true,
-          ),
-        );
+      // Audio streams (High / Standard / Compact bitrate tiers)
+      final audioStreams = manifest.audioOnly.toList()
+        ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+      final addedAudioKeys = <String>{};
+      for (final audioStream in audioStreams) {
+        final kbits = (audioStream.bitrate.bitsPerSecond / 1000).round();
+        final ext = audioStream.container.name;
+        final key = '${kbits}_$ext';
+        if (addedAudioKeys.add(key)) {
+          final tier = kbits >= 160
+              ? 'High'
+              : (kbits >= 110 ? 'Standard' : 'Compact');
+          streams.add(
+            StreamOption(
+              qualityLabel: 'Audio ${kbits}kbps ($tier • ${ext.toUpperCase()})',
+              container: ext,
+              url: audioStream.url.toString(),
+              sizeBytes: audioStream.size.totalBytes,
+              bitrate: audioStream.bitrate.bitsPerSecond,
+              isAudioOnly: true,
+            ),
+          );
+        }
+        if (addedAudioKeys.length >= 4) break;
       }
 
       final defaultStream = streams.isNotEmpty
-          ? streams.first
+          ? (audioOnly
+              ? streams.firstWhere(
+                  (s) => s.isAudioOnly,
+                  orElse: () => streams.first,
+                )
+              : streams.first)
           : StreamOption(
               qualityLabel: 'Best Quality',
               container: 'mp4',
@@ -461,7 +501,10 @@ class SocialMediaService {
     return const MediaResolveResult(items: []);
   }
 
-  Future<MediaResolveResult> _resolveTikTok(String url) async {
+  Future<MediaResolveResult> _resolveTikTok(
+    String url, {
+    bool audioOnly = false,
+  }) async {
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         'https://tikwm.com/api/',
@@ -490,10 +533,12 @@ class SocialMediaService {
       final payload = (data['data'] is Map) ? data['data'] as Map : null;
       if (payload == null) return const MediaResolveResult(items: []);
 
-      final downloadUrl =
-          payload['hdplay']?.toString().isNotEmpty == true
+      final musicUrl = payload['music']?.toString();
+      final downloadUrl = (audioOnly && musicUrl != null && musicUrl.isNotEmpty)
+          ? musicUrl
+          : (payload['hdplay']?.toString().isNotEmpty == true
               ? payload['hdplay'].toString()
-              : payload['play']?.toString();
+              : payload['play']?.toString());
       if (downloadUrl == null || downloadUrl.isEmpty) {
         return const MediaResolveResult(items: []);
       }
@@ -514,19 +559,20 @@ class SocialMediaService {
           .replaceAll(RegExp(r'\s+'), '_')
           .trim();
 
-      final filename = safeName.endsWith('.mp4')
+      final ext = audioOnly ? 'mp3' : 'mp4';
+      final filename = safeName.endsWith('.$ext')
           ? safeName
-          : '${safeName}_${downloadUrl.split('/').last.split('?').first}.mp4';
+          : '${safeName}_${downloadUrl.split('/').last.split('?').first}.$ext';
 
       return MediaResolveResult(
         items: [
           ResolvedMedia(
             sourceUrl: url,
             downloadUrl: downloadUrl,
-            title: title != null && title.isNotEmpty ? title : 'TikTok video',
+            title: title != null && title.isNotEmpty ? title : 'TikTok media',
             thumbnailUrl: cover,
             filename: filename,
-            kind: MediaKind.video,
+            kind: audioOnly ? MediaKind.audio : MediaKind.video,
             platform: 'TikTok',
           ),
         ],
@@ -544,14 +590,17 @@ class SocialMediaService {
   /// other providers (e.g. Cobalt v10) can be tried.
   Future<MediaResolveResult?> _resolveV7Fallback(
     String url,
-    String platform,
-  ) async {
+    String platform, {
+    bool audioOnly = false,
+    String videoQuality = '1080',
+  }) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         'https://downloadapi.stuff.solutions/api/json',
         data: {
           'url': url,
-          'vQuality': '1080',
+          'vQuality': videoQuality,
+          if (audioOnly) 'isAudioOnly': true,
         },
         options: Options(
           responseType: ResponseType.json,
@@ -576,7 +625,7 @@ class SocialMediaService {
         final downloadUrl = data['url']?.toString() ?? '';
         if (downloadUrl.isEmpty) return null;
 
-        final ext = downloadUrl.toLowerCase().contains('.mp4') ? 'mp4' : 'mp4';
+        final ext = audioOnly ? 'mp3' : 'mp4';
         final filename =
             '${platform.toLowerCase().replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.$ext';
 
@@ -594,10 +643,10 @@ class SocialMediaService {
             ResolvedMedia(
               sourceUrl: url,
               downloadUrl: downloadUrl,
-              title: '$platform video',
+              title: '$platform ${audioOnly ? "audio" : "video"}',
               thumbnailUrl: thumb,
               filename: filename,
-              kind: MediaKind.video,
+              kind: audioOnly ? MediaKind.audio : MediaKind.video,
               platform: platform,
             ),
           ],
@@ -612,7 +661,14 @@ class SocialMediaService {
     }
   }
 
-  Future<MediaResolveResult> _resolveCobalt(String url, String platform) async {
+  Future<MediaResolveResult> _resolveCobalt(
+    String url,
+    String platform, {
+    bool audioOnly = false,
+    String videoQuality = '1080',
+    String audioBitrate = '320',
+    String audioFormat = 'mp3',
+  }) async {
     String? lastError;
 
     for (final instance in cobaltInstances) {
@@ -621,9 +677,11 @@ class SocialMediaService {
           instance,
           data: {
             'url': url,
-            'videoQuality': '1080',
+            'videoQuality': videoQuality,
             'filenameStyle': 'basic',
-            'downloadMode': 'auto',
+            'downloadMode': audioOnly ? 'audio' : 'auto',
+            if (audioOnly) 'audioFormat': audioFormat,
+            if (audioOnly) 'audioBitrate': audioBitrate,
           },
           options: Options(
             headers: const {

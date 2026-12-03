@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,26 +15,47 @@ import 'image_viewer_screen.dart';
 import 'social_media_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:storage_space/storage_space.dart';
+import '../../core/app_ui.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/style.dart';
+import 'widgets/downloader_motion_widgets.dart';
 
-class VideoDownloaderController extends GetxController
-    with GetSingleTickerProviderStateMixin {
-  late TabController tabController;
-
-  /// Current 4-Tab Navigation Index (0: Home, 1: Downloads, 2: Music, 3: Settings).
+class VideoDownloaderController extends GetxController {
+  /// Current Tab Navigation Index (0: Links/Home, 1: Downloads, 2: Music).
   final currentTab = 0.obs;
 
   /// Selected Download Format ('video' MP4 vs 'audio' MP3).
   final selectedFormat = 'video'.obs;
 
-  /// Selected Downloads Category Filter ('All', 'Completed', 'Downloading', 'Failed').
+  /// Selected Downloads Category Filter ('All', 'Videos', 'Audio', 'Images').
   final selectedFilter = 'All'.obs;
+
+  /// Downloads Search Query
+  final downloadsSearchQuery = ''.obs;
 
   /// Music Search Query
   final musicSearchQuery = ''.obs;
 
-  /// Settings Toggles
+  static const _prefNotifs = 'dl_notifications';
+  static const _prefAutoDownload = 'dl_auto_download';
+  static const _prefSaveToGallery = 'dl_save_to_gallery';
+  static const _prefDefaultFormat = 'dl_default_format';
+  static const _prefDefaultQuality = 'dl_default_quality';
+  static const _prefDefaultAudioQuality = 'dl_default_audio_quality';
+  static const _prefDefaultAudioType = 'dl_default_audio_type';
+
+  static const qualityOptions = ['1080p', '720p', '480p', '360p'];
+  static const audioQualityOptions = ['320kbps', '192kbps', '128kbps'];
+  static const audioTypeOptions = ['mp3', 'm4a', 'opus', 'wav'];
+
+  /// Settings Toggles & Persisted Downloader Preferences
   final isNotificationsEnabled = true.obs;
   final isAutoDownloadEnabled = false.obs;
+  final saveToGallery = true.obs;
+  final defaultFormat = 'video'.obs;
+  final defaultQuality = '1080p'.obs;
+  final defaultAudioQuality = '320kbps'.obs;
+  final defaultAudioType = 'mp3'.obs;
   final isDarkMode = true.obs;
 
   /// Storage Space Gauge Stats
@@ -46,6 +68,8 @@ class VideoDownloaderController extends GetxController
 
   final urlController = ''.obs;
   final textEditingController = TextEditingController();
+  Timer? _autoFetchDebounce;
+  String _lastResolvedUrl = '';
 
   /// All media items found for the pasted link (multi-image posts, etc.).
   final RxList<ResolvedMedia> resolvedItems = <ResolvedMedia>[].obs;
@@ -59,6 +83,17 @@ class VideoDownloaderController extends GetxController
   final isFetching = false.obs;
   final isDownloading = false.obs;
   final downloadProgress = 0.0.obs;
+  final downloadReceivedBytes = 0.obs;
+  final downloadTotalBytes = 0.obs;
+  final downloadSpeedMBps = 0.0.obs;
+  final downloadStatusText = 'Connecting...'.obs;
+  dio.CancelToken? _downloadCancelToken;
+
+  /// Batch download state
+  final isBatchDownloading = false.obs;
+  final batchCurrentIndex = 0.obs;
+  final batchTotalCount = 0.obs;
+  final batchSuccessCount = 0.obs;
 
   Box<VideoModel>? historyBox;
   final RxList<VideoModel> downloadHistory = <VideoModel>[].obs;
@@ -105,7 +140,10 @@ class VideoDownloaderController extends GetxController
         duration: const Duration(seconds: 2));
 
     try {
-      final result = await _social.resolve(url.trim());
+      final result = await _social.resolve(
+        url.trim(),
+        videoQuality: '720',
+      );
       if (!result.isSuccess || result.items.isEmpty) {
         Get.snackbar('Error', result.error ?? 'Failed to fetch media');
         return;
@@ -126,33 +164,102 @@ class VideoDownloaderController extends GetxController
         );
       }
 
-      await downloadVideo(customStream: stream720p);
+      await downloadVideo(customStream: stream720p, openOnComplete: true);
     } catch (e) {
       Get.snackbar('Error', 'Failed to complete quick download.');
     }
   }
 
-  late final PageController downloaderPageController;
-
   @override
   void onInit() {
     super.onInit();
-    downloaderPageController = PageController();
-    tabController = TabController(length: 2, vsync: this);
+    reloadPreferences();
     _loadHistory();
     calculateStorageUsage();
     calculateCacheSize();
   }
 
-  void changeTab(int index) {
-    currentTab.value = index;
-    if (downloaderPageController.hasClients) {
-      downloaderPageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeInOutCubic,
-      );
+  Box? get _settingsBox => Hive.isBoxOpen(AppConstants.boxAppSettings)
+      ? Hive.box(AppConstants.boxAppSettings)
+      : null;
+
+  void reloadPreferences() {
+    final box = _settingsBox;
+    if (box == null) return;
+    isNotificationsEnabled.value =
+        (box.get(_prefNotifs, defaultValue: true) ?? true) as bool;
+    isAutoDownloadEnabled.value =
+        (box.get(_prefAutoDownload, defaultValue: false) ?? false) as bool;
+    saveToGallery.value =
+        (box.get(_prefSaveToGallery, defaultValue: true) ?? true) as bool;
+    final fmt = (box.get(_prefDefaultFormat, defaultValue: 'video') ?? 'video')
+        as String;
+    if (fmt == 'video' || fmt == 'audio') {
+      defaultFormat.value = fmt;
+      selectedFormat.value = fmt;
     }
+    final qual = (box.get(_prefDefaultQuality, defaultValue: '1080p') ?? '1080p')
+        as String;
+    if (qualityOptions.contains(qual)) {
+      defaultQuality.value = qual;
+    }
+    final audioQual = (box.get(_prefDefaultAudioQuality, defaultValue: '320kbps') ??
+        '320kbps') as String;
+    if (audioQualityOptions.contains(audioQual)) {
+      defaultAudioQuality.value = audioQual;
+    }
+    final audioType =
+        (box.get(_prefDefaultAudioType, defaultValue: 'mp3') ?? 'mp3')
+            as String;
+    if (audioTypeOptions.contains(audioType)) {
+      defaultAudioType.value = audioType;
+    }
+  }
+
+  void setNotificationsEnabled(bool value) {
+    isNotificationsEnabled.value = value;
+    _settingsBox?.put(_prefNotifs, value);
+  }
+
+  void setAutoDownloadEnabled(bool value) {
+    isAutoDownloadEnabled.value = value;
+    _settingsBox?.put(_prefAutoDownload, value);
+  }
+
+  void setSaveToGallery(bool value) {
+    saveToGallery.value = value;
+    _settingsBox?.put(_prefSaveToGallery, value);
+  }
+
+  void setDefaultFormat(String format) {
+    if (format != 'video' && format != 'audio') return;
+    defaultFormat.value = format;
+    selectedFormat.value = format;
+    _settingsBox?.put(_prefDefaultFormat, format);
+  }
+
+  void setDefaultQuality(String quality) {
+    if (!qualityOptions.contains(quality)) return;
+    defaultQuality.value = quality;
+    _settingsBox?.put(_prefDefaultQuality, quality);
+  }
+
+  void setDefaultAudioQuality(String quality) {
+    if (!audioQualityOptions.contains(quality)) return;
+    defaultAudioQuality.value = quality;
+    _settingsBox?.put(_prefDefaultAudioQuality, quality);
+  }
+
+  void setDefaultAudioType(String audioType) {
+    final normalized = audioType.toLowerCase();
+    if (!audioTypeOptions.contains(normalized)) return;
+    defaultAudioType.value = normalized;
+    _settingsBox?.put(_prefDefaultAudioType, normalized);
+  }
+
+  void changeTab(int index) {
+    if (currentTab.value == index) return;
+    currentTab.value = index;
   }
 
   Future<Box<VideoModel>?> _getHistoryBox() async {
@@ -170,13 +277,26 @@ class VideoDownloaderController extends GetxController
     }
   }
 
+  final RxMap<String, String> _fileSizeCache = <String, String>{}.obs;
+  final Set<String> _pendingSizeLookups = <String>{};
+
   Future<void> _loadHistory() async {
     try {
       final box = await _getHistoryBox();
       if (box != null) {
-        downloadHistory.assignAll(box.values.toList().reversed);
+        final items = box.values.toList().reversed.toList();
+        downloadHistory.assignAll(items);
+        unawaited(_warmFileSizeCache(items));
       }
     } catch (_) {}
+  }
+
+  Future<void> _warmFileSizeCache(List<VideoModel> items) async {
+    for (final item in items) {
+      if (item.savePath.isNotEmpty && !_fileSizeCache.containsKey(item.savePath)) {
+        await _resolveFileSize(item.savePath);
+      }
+    }
   }
 
   Future<void> calculateStorageUsage() async {
@@ -201,11 +321,10 @@ class VideoDownloaderController extends GetxController
     try {
       final tempDir = await getTemporaryDirectory();
       int totalSize = 0;
-      if (tempDir.existsSync()) {
-        final files = tempDir.listSync(recursive: true);
-        for (final file in files) {
-          if (file is File) {
-            totalSize += file.lengthSync();
+      if (await tempDir.exists()) {
+        await for (final entity in tempDir.list(recursive: true, followLinks: false)) {
+          if (entity is File) {
+            totalSize += await entity.length();
           }
         }
       }
@@ -230,24 +349,93 @@ class VideoDownloaderController extends GetxController
 
   @override
   void onClose() {
-    downloaderPageController.dispose();
-    tabController.dispose();
+    _autoFetchDebounce?.cancel();
     textEditingController.dispose();
     super.onClose();
   }
 
+  StreamOption? _pickDefaultStream(List<StreamOption> streams, bool preferAudio) {
+    if (streams.isEmpty) return null;
+    if (!preferAudio) {
+      final qualityTag = defaultQuality.value.replaceAll('p', '');
+      return streams.firstWhere(
+        (s) => !s.isAudioOnly && s.qualityLabel.contains(qualityTag),
+        orElse: () => streams.firstWhere(
+          (s) => !s.isAudioOnly,
+          orElse: () => streams.first,
+        ),
+      );
+    }
+
+    final audioStreams = streams.where((s) => s.isAudioOnly).toList();
+    if (audioStreams.isEmpty) return null;
+    audioStreams.sort((a, b) => b.bitrate.compareTo(a.bitrate));
+
+    final prefQuality = defaultAudioQuality.value;
+    if (prefQuality == '128kbps') {
+      return audioStreams.last;
+    }
+    if (prefQuality == '192kbps' && audioStreams.length >= 2) {
+      return audioStreams[audioStreams.length ~/ 2];
+    }
+    return audioStreams.first;
+  }
+
+  void selectFormat(String format) {
+    if (format != 'video' && format != 'audio') return;
+    selectedFormat.value = format;
+    final media = selectedMedia.value;
+    if (media != null && media.streams.isNotEmpty) {
+      selectedStream.value = _pickDefaultStream(
+        media.streams,
+        format == 'audio',
+      );
+    }
+  }
+
+  void onUrlChanged(String value) {
+    urlController.value = value;
+    updatePlatformFromUrl(value);
+    _autoFetchDebounce?.cancel();
+
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      _lastResolvedUrl = '';
+      clearPreview();
+      return;
+    }
+
+    final uri = Uri.tryParse(trimmed);
+    final isHttpUrl = uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.contains('.');
+    if (isHttpUrl && trimmed != _lastResolvedUrl) {
+      _autoFetchDebounce = Timer(
+        const Duration(milliseconds: 450),
+        () => fetchVideoInfo(trimmed),
+      );
+    }
+  }
+
   Future<void> pasteFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (data != null && data.text != null && data.text!.isNotEmpty) {
-      textEditingController.text = data.text!;
-      urlController.value = data.text!;
-      updatePlatformFromUrl(data.text!);
+    final text = data?.text?.trim() ?? '';
+    if (text.isNotEmpty) {
+      _autoFetchDebounce?.cancel();
+      textEditingController.text = text;
+      urlController.value = text;
+      updatePlatformFromUrl(text);
+      await fetchVideoInfo(text);
+      if (isAutoDownloadEnabled.value && selectedMedia.value != null) {
+        await downloadVideo(openOnComplete: true);
+      }
     } else {
       Get.snackbar('Clipboard', 'No text found in clipboard');
     }
   }
 
   void clearPreview() {
+    _lastResolvedUrl = '';
     currentVideo.value = null;
     selectedMedia.value = null;
     selectedStream.value = null;
@@ -256,11 +444,10 @@ class VideoDownloaderController extends GetxController
 
   void selectMedia(ResolvedMedia media) {
     selectedMedia.value = media;
-    if (media.streams.isNotEmpty) {
-      selectedStream.value = media.streams.first;
-    } else {
-      selectedStream.value = null;
-    }
+    selectedStream.value = _pickDefaultStream(
+      media.streams,
+      selectedFormat.value == 'audio',
+    );
     currentVideo.value = VideoModel(
       url: media.sourceUrl,
       title: media.title,
@@ -273,17 +460,26 @@ class VideoDownloaderController extends GetxController
   }
 
   Future<void> fetchVideoInfo(String url) async {
-    final parsedUri = Uri.tryParse(url.trim());
-    if (url.trim().isEmpty || parsedUri == null || !parsedUri.hasScheme) {
+    final trimmed = url.trim();
+    final parsedUri = Uri.tryParse(trimmed);
+    if (trimmed.isEmpty || parsedUri == null || !parsedUri.hasScheme) {
       Get.snackbar('Error', 'Please enter a valid URL');
       return;
     }
+    if (isFetching.value && trimmed == _lastResolvedUrl) return;
 
+    _autoFetchDebounce?.cancel();
     isFetching.value = true;
     clearPreview();
 
     try {
-      final result = await _social.resolve(url.trim());
+      final result = await _social.resolve(
+        trimmed,
+        audioOnly: selectedFormat.value == 'audio',
+        videoQuality: defaultQuality.value.replaceAll('p', ''),
+        audioBitrate: defaultAudioQuality.value.replaceAll('kbps', ''),
+        audioFormat: defaultAudioType.value,
+      );
       if (!result.isSuccess) {
         Get.snackbar(
           'Error',
@@ -292,6 +488,7 @@ class VideoDownloaderController extends GetxController
         return;
       }
 
+      _lastResolvedUrl = trimmed;
       resolvedItems.assignAll(result.items);
       selectMedia(result.items.first);
 
@@ -309,18 +506,43 @@ class VideoDownloaderController extends GetxController
     }
   }
 
-  Future<void> downloadVideo({StreamOption? customStream}) async {
+  void cancelDownload() {
+    if (_downloadCancelToken != null && !_downloadCancelToken!.isCancelled) {
+      _downloadCancelToken!.cancel('Cancelled by user');
+    }
+    isDownloading.value = false;
+    downloadProgress.value = 0.0;
+    downloadReceivedBytes.value = 0;
+    downloadTotalBytes.value = 0;
+    downloadSpeedMBps.value = 0.0;
+    downloadStatusText.value = 'Cancelled';
+  }
+
+  Future<VideoModel?> downloadVideo({
+    StreamOption? customStream,
+    bool openOnComplete = false,
+  }) async {
     final media = selectedMedia.value;
-    if (media == null) return;
-    if (!(await _requestPermissions())) return;
+    if (media == null) return null;
+    if (!(await _requestPermissions())) return null;
 
     final activeStream = customStream ?? selectedStream.value;
     final downloadUrl = activeStream?.url ?? media.downloadUrl;
-    final isAudio = activeStream?.isAudioOnly ?? media.isAudio;
-    final container = activeStream?.container ?? (isAudio ? 'm4a' : 'mp4');
+    final isAudio = activeStream?.isAudioOnly ??
+        (selectedFormat.value == 'audio' || media.isAudio);
+    final container =
+        activeStream?.container ?? (isAudio ? defaultAudioType.value : 'mp4');
 
     isDownloading.value = true;
     downloadProgress.value = 0.0;
+    downloadReceivedBytes.value = 0;
+    downloadTotalBytes.value = activeStream?.sizeBytes ?? 0;
+    downloadSpeedMBps.value = 0.0;
+    downloadStatusText.value = 'Connecting to server...';
+
+    final cancelToken = dio.CancelToken();
+    _downloadCancelToken = cancelToken;
+    String? savePath;
 
     try {
       final docsDir = await getApplicationDocumentsDirectory();
@@ -332,16 +554,37 @@ class VideoDownloaderController extends GetxController
           .replaceAll(RegExp(r'[^\w.\-]'), '_')
           .replaceAll(RegExp(r'_+'), '_');
       final stamp = DateTime.now().millisecondsSinceEpoch;
-      final baseName = safeName.contains('.') ? safeName.split('.').first : safeName;
+      final baseName =
+          safeName.contains('.') ? safeName.split('.').first : safeName;
       final fileName = '${baseName}_$stamp.$container';
-      final savePath = '${mediaDir.path}/$fileName';
+      savePath = '${mediaDir.path}/$fileName';
+
+      var lastTick = DateTime.now();
+      var lastBytes = 0;
 
       final dlDio = dio.Dio();
       await dlDio.download(
         downloadUrl,
         savePath,
+        cancelToken: cancelToken,
         onReceiveProgress: (received, total) {
-          if (total != -1) downloadProgress.value = received / total;
+          downloadReceivedBytes.value = received;
+          if (total > 0) {
+            downloadTotalBytes.value = total;
+            downloadProgress.value = (received / total).clamp(0.0, 1.0);
+          }
+          final now = DateTime.now();
+          final elapsedMs = now.difference(lastTick).inMilliseconds;
+          if (elapsedMs >= 350) {
+            final deltaBytes = received - lastBytes;
+            downloadSpeedMBps.value =
+                (deltaBytes / (1024 * 1024)) / (elapsedMs / 1000.0);
+            lastTick = now;
+            lastBytes = received;
+          }
+          downloadStatusText.value = isAudio
+              ? 'Downloading audio track...'
+              : 'Downloading ${activeStream?.qualityLabel ?? "media"}...';
         },
         options: dio.Options(
           headers: {
@@ -355,8 +598,13 @@ class VideoDownloaderController extends GetxController
         ),
       );
 
+      downloadProgress.value = 1.0;
+      downloadStatusText.value = 'Saving to device...';
+
       bool? saved;
-      if (media.kind == MediaKind.image || media.kind == MediaKind.gif) {
+      if (!saveToGallery.value) {
+        saved = true;
+      } else if (media.kind == MediaKind.image || media.kind == MediaKind.gif) {
         saved = await GallerySaver.saveImage(savePath, albumName: 'ToolMate');
       } else if (!isAudio) {
         saved = await GallerySaver.saveVideo(savePath, albumName: 'ToolMate');
@@ -382,20 +630,95 @@ class VideoDownloaderController extends GetxController
           await box.add(completed);
         }
         await _loadHistory();
+        unawaited(calculateStorageUsage());
+        unawaited(calculateCacheSize());
         clearPreview();
         urlController.value = '';
         textEditingController.clear();
-        tabController.animateTo(1);
-        openMedia(completed);
+        changeTab(1);
+        if (openOnComplete) {
+          openMedia(completed);
+        }
+        return completed;
       } else {
         Get.snackbar('Error', 'Failed to save media.');
+        return null;
       }
+    } on dio.DioException catch (e) {
+      if (dio.CancelToken.isCancel(e)) {
+        if (savePath != null) {
+          final partial = File(savePath);
+          if (await partial.exists()) {
+            try {
+              await partial.delete();
+            } catch (_) {}
+          }
+        }
+        Get.snackbar('Cancelled', 'Download cancelled.');
+        return null;
+      }
+      Get.log('Download error: $e');
+      Get.snackbar('Error', 'Failed to download media.');
+      return null;
     } catch (e) {
       Get.log('Download error: $e');
       Get.snackbar('Error', 'Failed to download media.');
+      return null;
     } finally {
+      if (identical(_downloadCancelToken, cancelToken)) {
+        _downloadCancelToken = null;
+      }
       isDownloading.value = false;
     }
+  }
+
+  Future<void> downloadBatch(List<String> urls) async {
+    final cleaned = urls
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && (Uri.tryParse(e)?.hasScheme ?? false))
+        .toList();
+    if (cleaned.isEmpty) {
+      Get.snackbar('Batch Queue', 'Please enter at least one valid URL');
+      return;
+    }
+    if (!(await _requestPermissions())) return;
+
+    isBatchDownloading.value = true;
+    batchTotalCount.value = cleaned.length;
+    batchCurrentIndex.value = 0;
+    batchSuccessCount.value = 0;
+
+    try {
+      for (var i = 0; i < cleaned.length; i++) {
+        batchCurrentIndex.value = i + 1;
+        final result = await _social.resolve(
+          cleaned[i],
+          audioOnly: selectedFormat.value == 'audio',
+          videoQuality: defaultQuality.value.replaceAll('p', ''),
+        );
+        if (!result.isSuccess || result.items.isEmpty) continue;
+        selectMedia(result.items.first);
+        final saved = await downloadVideo();
+        if (saved != null) {
+          batchSuccessCount.value++;
+        }
+      }
+      Get.snackbar(
+        'Batch Complete',
+        'Downloaded ${batchSuccessCount.value} of ${cleaned.length} items.',
+      );
+    } finally {
+      isBatchDownloading.value = false;
+    }
+  }
+
+  String formatBytes(int bytes) {
+    if (bytes <= 0) return '0.0 MB';
+    final mb = bytes / (1024 * 1024);
+    if (mb < 1.0) {
+      return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    }
+    return '${mb.toStringAsFixed(1)} MB';
   }
 
   Future<void> shareVideo(VideoModel video) async {
@@ -413,13 +736,15 @@ class VideoDownloaderController extends GetxController
 
   Future<void> deleteVideo(VideoModel video) async {
     await video.delete();
+    _fileSizeCache.remove(video.savePath);
     final file = File(video.savePath);
-    if (file.existsSync()) {
+    if (await file.exists()) {
       try {
         await file.delete();
       } catch (_) {}
     }
-    _loadHistory();
+    await _loadHistory();
+    unawaited(calculateStorageUsage());
     Get.snackbar('Deleted', 'Removed successfully.');
   }
 
@@ -466,21 +791,33 @@ class VideoDownloaderController extends GetxController
   }
 
   String getFileSize(String path) {
+    if (path.isEmpty) return '-- MB';
+    final cached = _fileSizeCache[path];
+    if (cached != null) return cached;
+    if (!_pendingSizeLookups.contains(path)) {
+      _pendingSizeLookups.add(path);
+      unawaited(_resolveFileSize(path));
+    }
+    return '-- MB';
+  }
+
+  Future<void> _resolveFileSize(String path) async {
     try {
       final file = File(path);
-      if (file.existsSync()) {
-        final bytes = file.lengthSync();
+      if (await file.exists()) {
+        final bytes = await file.length();
         final mb = bytes / (1024 * 1024);
-        return '${mb.toStringAsFixed(1)} MB';
+        _fileSizeCache[path] = '${mb.toStringAsFixed(1)} MB';
+        return;
       }
     } catch (_) {}
-    return '-- MB';
+    _fileSizeCache[path] = '-- MB';
   }
 
   Future<void> clearHistory() async {
     for (final v in downloadHistory) {
       final f = File(v.savePath);
-      if (f.existsSync()) {
+      if (await f.exists()) {
         try {
           await f.delete();
         } catch (_) {}
@@ -490,10 +827,13 @@ class VideoDownloaderController extends GetxController
     if (box != null) {
       await box.clear();
     }
+    _fileSizeCache.clear();
     downloadHistory.clear();
+    unawaited(calculateStorageUsage());
   }
 
   Future<bool> _requestPermissions() async {
+    if (!saveToGallery.value) return true;
     bool isGranted = false;
     bool isPermanentlyDenied = false;
 
@@ -539,17 +879,64 @@ class VideoDownloaderController extends GetxController
     if (isGranted) return true;
 
     if (isPermanentlyDenied) {
-      Get.defaultDialog(
-        title: 'Permission Required',
-        middleText:
-            'Storage permission is required to save media. Please enable it in app settings.',
-        textConfirm: 'Open Settings',
-        textCancel: 'Cancel',
-        confirmTextColor: Colors.white,
-        onConfirm: () {
-          Get.back();
-          openAppSettings();
-        },
+      Get.dialog(
+        AnimatedDialogShell(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppUi.brandDeep.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.folder_open_rounded,
+                  color: AppUi.brandDeep,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Permission Required',
+                style: openSansBold.copyWith(fontSize: 17),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Storage permission is required to save media to Photos Gallery. Please enable it in app settings.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: Colors.grey),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Get.back(),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppUi.brandDeep,
+                      ),
+                      onPressed: () {
+                        Get.back();
+                        openAppSettings();
+                      },
+                      child: const Text(
+                        'Open Settings',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       );
     } else {
       Get.snackbar(

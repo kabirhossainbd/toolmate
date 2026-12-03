@@ -113,7 +113,7 @@ class DownloaderSettingsTab extends StatelessWidget {
                 title: 'Download History',
                 subtitle: 'View your past downloads',
                 onTap: () {
-                  controller.currentTab.value = 1; // Switch to downloads
+                  controller.changeTab(1); // Switch to downloads
                 },
               ),
             ],
