@@ -1,7 +1,5 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -36,51 +34,41 @@ Future<bool> _confirmDeleteNotification(
 Widget _swipeDeleteBackground() {
   return Container(
     alignment: Alignment.centerRight,
-    margin: const EdgeInsets.only(bottom: 8),
+    margin: const EdgeInsets.fromLTRB(14, 0, 14, 9),
     padding: const EdgeInsets.symmetric(horizontal: 20),
     decoration: BoxDecoration(
-      color: Colors.redAccent,
-      borderRadius: BorderRadius.circular(14),
+      color: AppUi.brandCoral,
+      borderRadius: BorderRadius.circular(18),
     ),
-    child: const Row(
+    child: Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Icon(Icons.delete_outline_rounded, color: Colors.white, size: 22),
-        SizedBox(width: 6),
+        const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 20),
+        const SizedBox(width: 6),
         Text(
           'Delete',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-          ),
+          style: openSansSemiBold.copyWith(color: Colors.white, fontSize: 13),
         ),
       ],
     ),
   );
 }
 
-/// Compact notification UI tokens — smaller type + consistent brand colors.
+/// Notification UI design tokens harmonized with Toolmate palette & Open_Sans.
 class _NotifUi {
-  static const Color accent = Color(0xFF00ACC1);
+  static const Color accent = AppUi.brandCyan;
   static const Color unread = AppUi.brandOrange;
-  static const Color bubbleLight = Color(0xFFFFFFFF);
-  static const Color bubbleDark = Color(0xFF1A1F27);
-  static const Color pageLight = Color(0xFFFFFFFF);
-  static const Color pageDark = Color(0xFF0E1116);
+  static const Color bubbleLight = Colors.white;
+  static const Color bubbleDark = Color(0xFF161B24);
 
-  static Color card(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return dark ? const Color(0xFF161B22) : Colors.white;
-  }
+  static Color card(BuildContext context) => AppUi.cardSurface(context);
 
-  static Color muted(BuildContext context, [double a = 0.5]) =>
+  static Color muted(BuildContext context, [double a = 0.55]) =>
       Theme.of(context).colorScheme.onSurface.withValues(alpha: a);
 
   static Color border(BuildContext context, {bool unread = false}) {
-    if (unread) return accent.withValues(alpha: 0.35);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return dark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06);
+    if (unread) return accent.withValues(alpha: 0.42);
+    return AppUi.cardBorder(context);
   }
 }
 
@@ -168,21 +156,21 @@ void _showNotificationDetailSheet(
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: isDark ? _NotifUi.bubbleDark : Colors.white,
+    backgroundColor: AppUi.cardSurface(context),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (ctx) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
-                  width: 36,
+                  width: 38,
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
@@ -196,10 +184,10 @@ void _showNotificationDetailSheet(
                   if (message.senderIcon != null)
                     _SenderIcon(
                       senderIcon: message.senderIcon!,
-                      size: 42,
+                      size: 44,
                       appIcon: _AppIcon(
                         packageName: packageName,
-                        size: 42,
+                        size: 44,
                         fallbackLabel: safeInitial(message.senderName),
                         fallbackColor: appColor,
                       ),
@@ -207,7 +195,7 @@ void _showNotificationDetailSheet(
                   else
                     _AppIcon(
                       packageName: packageName,
-                      size: 42,
+                      size: 44,
                       fallbackLabel: safeInitial(message.senderName),
                       fallbackColor: appColor,
                     ),
@@ -218,25 +206,22 @@ void _showNotificationDetailSheet(
                       children: [
                         Text(
                           message.senderName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
+                          style: openSansBold.copyWith(fontSize: 15),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           appName,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: _NotifUi.muted(context, 0.5),
+                          style: openSansSemiBold.copyWith(
+                            fontSize: 11.5,
+                            color: _NotifUi.accent,
                           ),
                         ),
                         Text(
                           DateFormat('EEE, MMM dd · hh:mm a')
                               .format(message.timestamp),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: _NotifUi.muted(context, 0.4),
+                          style: openSansRegular.copyWith(
+                            fontSize: 11,
+                            color: _NotifUi.muted(context, 0.5),
                           ),
                         ),
                       ],
@@ -247,23 +232,24 @@ void _showNotificationDetailSheet(
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : const Color(0xFFF1F4F7),
-                  borderRadius: BorderRadius.circular(12),
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : const Color(0xFFF3F6FA),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppUi.cardBorder(context)),
                 ),
                 child: SelectableText(
                   message.text,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
+                  style: openSansRegular.copyWith(
+                    fontSize: 13.5,
+                    height: 1.45,
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -272,31 +258,29 @@ void _showNotificationDetailSheet(
                         Navigator.pop(ctx);
                         _copyMessage(message.text);
                       },
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy', style: TextStyle(fontSize: 12.5)),
+                      icon: const Icon(Icons.copy_rounded, size: 17),
+                      label: Text('Copy', style: openSansSemiBold.copyWith(fontSize: 13)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _NotifUi.accent,
                         side: BorderSide(
                             color: _NotifUi.accent.withValues(alpha: 0.4)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: FilledButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
                         _shareMessage(message, appName);
                       },
-                      icon: const Icon(Icons.ios_share_rounded, size: 16),
-                      label:
-                          const Text('Share', style: TextStyle(fontSize: 12.5)),
-                      style: ElevatedButton.styleFrom(
+                      icon: const Icon(Icons.ios_share_rounded, size: 17),
+                      label: Text('Share', style: openSansBold.copyWith(fontSize: 13)),
+                      style: FilledButton.styleFrom(
                         backgroundColor: _NotifUi.accent,
                         foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
                       ),
                     ),
                   ),
@@ -417,182 +401,366 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: isDark ? _NotifUi.pageDark : _NotifUi.pageLight,
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
+    return AppUi.gradientScaffold(
+      context: context,
       appBar: AppBar(
-        backgroundColor: _NotifUi.accent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actionsIconTheme: const IconThemeData(color: Colors.white),
+        centerTitle: false,
+        leadingWidth: 44,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
           onPressed: () => Get.back(),
         ),
-        title: Text(
-          'Notification History',
-          style: openSansBold.copyWith(fontSize: 17, color: Colors.white),
+        titleSpacing: 4,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                gradient: AppUi.accentGradient(_NotifUi.accent),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: AppUi.softGlow(_NotifUi.accent, opacity: 0.25),
+              ),
+              child: const Icon(
+                Icons.notifications_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Flexible(
+              child: Text(
+                'Notifications',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: openSansBold.copyWith(fontSize: 17, color: titleColor),
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings_outlined, size: 22),
-            tooltip: 'Settings',
-            onPressed: () => Get.toNamed(Routes.notificationSettings),
-          ),
-          IconButton(
-            icon: const Icon(Icons.star_border_rounded, size: 22),
-            tooltip: 'Unread only',
-            onPressed: () =>
-                controller.toggleUnreadOnly(!controller.unreadOnly.value),
-          ),
-          IconButton(
+            visualDensity: VisualDensity.compact,
             icon: Icon(
               _showSearch ? Icons.close_rounded : Icons.search_rounded,
-              size: 22,
+              size: 20,
             ),
             tooltip: 'Search',
             onPressed: _toggleSearch,
           ),
           IconButton(
-            icon: const Icon(Icons.more_vert_rounded, size: 22),
-            tooltip: 'More',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.settings_outlined, size: 20),
+            tooltip: 'Notification Settings',
+            onPressed: () => Get.toNamed(Routes.notificationSettings),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            tooltip: 'More Options',
             onPressed: () => _showMenu(context),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(
-          child: Column(
-            children: [
-              Obx(() {
-                if (controller.permissionGranted.value) {
-                  return const SizedBox.shrink();
-                }
-                return Material(
-                  color: const Color(0xFFFFF3E0),
-                  child: InkWell(
-                    onTap: controller.requestAccessAndStart,
-                    child: const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 10, 16, 10),
-                      child: Row(
-                        children: [
-                          Icon(Icons.notifications_off_outlined,
-                              color: Color(0xFFEF6C00), size: 20),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Notification access is off. Tap to enable, then send a test message.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                height: 1.3,
-                                color: Color(0xFF5D4037),
-                              ),
-                            ),
-                          ),
-                          Icon(Icons.chevron_right_rounded,
-                              color: Color(0xFFEF6C00)),
-                        ],
+        child: Column(
+          children: [
+            // Smooth animated access warning banner
+            Obx(() {
+              if (controller.permissionGranted.value) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                child: AppScaleTap(
+                  onTap: controller.requestAccessAndStart,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppUi.brandOrange.withValues(alpha: 0.16)
+                          : const Color(0xFFFFF4E5),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppUi.brandOrange.withValues(alpha: 0.35),
                       ),
                     ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: AppUi.brandOrange,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.notifications_off_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Notification access is off. Tap to enable & start recording.',
+                            style: openSansMedium.copyWith(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.orange.shade200
+                                  : const Color(0xFF5D4037),
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppUi.brandOrange,
+                          size: 20,
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              }),
-              // Animated search bar — AnimatedSize avoids full-subtree SizeTransition cost
-              AnimatedSize(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: _showSearch
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+                ),
+              );
+            }),
+
+            // Quick View Toggle Strip: By App | Timeline + Unread / Filter count
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+              child: _buildQuickModeStrip(context),
+            ),
+
+            // Smooth animated search field
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _showSearch
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: _NotifUi.card(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppUi.cardBorder(context)),
+                        ),
                         child: TextField(
                           controller: _searchController,
                           autofocus: true,
-                          style: const TextStyle(fontSize: 13),
+                          style: openSansRegular.copyWith(fontSize: 13.5),
                           onChanged: controller.updateSearch,
                           decoration: InputDecoration(
-                            hintText: 'Search notifications...',
-                            hintStyle: TextStyle(
+                            hintText: 'Search notifications, senders or apps...',
+                            hintStyle: openSansRegular.copyWith(
                               fontSize: 12.5,
-                              color: _NotifUi.muted(context, 0.45),
+                              color: _NotifUi.muted(context, 0.48),
                             ),
                             prefixIcon: Icon(
-                              CupertinoIcons.search,
-                              size: 18,
-                              color: _NotifUi.muted(context, 0.45),
+                              Icons.search_rounded,
+                              size: 19,
+                              color: _NotifUi.muted(context, 0.5),
                             ),
                             suffixIcon: IconButton(
-                              icon: const FaIcon(FontAwesomeIcons.xmark, size: 12),
+                              icon: const Icon(Icons.close_rounded, size: 17),
                               onPressed: () {
                                 _searchController.clear();
                                 controller.clearSearch();
                               },
                             ),
-                            filled: true,
-                            fillColor: _NotifUi.card(context),
+                            filled: false,
                             contentPadding: const EdgeInsets.symmetric(
-                                vertical: 8, horizontal: 12),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
+                              vertical: 10,
+                              horizontal: 12,
                             ),
+                            border: InputBorder.none,
                           ),
                         ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              Obx(() {
-                final hasActive = controller.timeFilter.value != 'All' ||
-                    controller.selectedApp.value != 'All' ||
-                    controller.unreadOnly.value ||
-                    controller.sortOrder.value != 'New First';
-                if (!hasActive) return const SizedBox.shrink();
-                return SizedBox(
-                  height: 36,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    children: [
-                      if (controller.unreadOnly.value)
-                        _ActiveFilterPill(
-                          label: 'Unread',
-                          onClear: () => controller.toggleUnreadOnly(false),
-                        ),
-                      if (controller.timeFilter.value != 'All')
-                        _ActiveFilterPill(
-                          label: controller.timeFilter.value,
-                          onClear: () => controller.updateTimeFilter('All'),
-                        ),
-                      if (controller.selectedApp.value != 'All')
-                        _ActiveFilterPill(
-                          label: notificationAppName(controller.selectedApp.value),
-                          onClear: () => controller.updateAppFilter('All'),
-                        ),
-                      if (controller.sortOrder.value != 'New First')
-                        _ActiveFilterPill(
-                          label: controller.sortOrder.value,
-                          onClear: () =>
-                              controller.updateSortOrder('New First'),
-                        ),
-                      TextButton(
-                        onPressed: controller.resetFilters,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text('Clear all',
-                            style: TextStyle(fontSize: 11, color: _NotifUi.accent)),
                       ),
-                    ],
-                  ),
-                );
-              }),
-              Expanded(child: _buildListSection(context)),
-            ],
-          ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+
+            // Active filter pills
+            Obx(() {
+              final hasActive = controller.timeFilter.value != 'All' ||
+                  controller.selectedApp.value != 'All' ||
+                  controller.unreadOnly.value ||
+                  controller.sortOrder.value != 'New First';
+              if (!hasActive) return const SizedBox.shrink();
+              return SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  children: [
+                    if (controller.unreadOnly.value)
+                      _ActiveFilterPill(
+                        label: 'Unread',
+                        onClear: () => controller.toggleUnreadOnly(false),
+                      ),
+                    if (controller.timeFilter.value != 'All')
+                      _ActiveFilterPill(
+                        label: controller.timeFilter.value,
+                        onClear: () => controller.updateTimeFilter('All'),
+                      ),
+                    if (controller.selectedApp.value != 'All')
+                      _ActiveFilterPill(
+                        label: notificationAppName(controller.selectedApp.value),
+                        onClear: () => controller.updateAppFilter('All'),
+                      ),
+                    if (controller.sortOrder.value != 'New First')
+                      _ActiveFilterPill(
+                        label: controller.sortOrder.value,
+                        onClear: () => controller.updateSortOrder('New First'),
+                      ),
+                    TextButton(
+                      onPressed: controller.resetFilters,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Clear all',
+                        style: openSansSemiBold.copyWith(
+                          fontSize: 11.5,
+                          color: _NotifUi.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            Expanded(child: _buildListSection(context)),
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _buildQuickModeStrip(BuildContext context) {
+    final settings = Get.isRegistered<AppSettingsController>()
+        ? Get.find<AppSettingsController>()
+        : null;
+    if (settings == null) return const SizedBox.shrink();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Obx(() {
+      final grouped = settings.groupNotifications.value;
+      final unreadOnly = controller.unreadOnly.value;
+      final totalUnread = controller.unreadByApp.values.fold<int>(0, (a, b) => a + b);
+      final hasFilters = controller.timeFilter.value != 'All' ||
+          controller.selectedApp.value != 'All' ||
+          controller.sortOrder.value != 'New First';
+
+      return Row(
+        children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: _NotifUi.card(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppUi.cardBorder(context)),
+              ),
+              child: Row(
+                children: [
+                  _ModeTogglePill(
+                    icon: Icons.workspaces_rounded,
+                    label: 'By App',
+                    selected: grouped,
+                    onTap: () => settings.setGroupNotifications(true),
+                  ),
+                  const SizedBox(width: 4),
+                  _ModeTogglePill(
+                    icon: Icons.view_agenda_rounded,
+                    label: 'Timeline',
+                    selected: !grouped,
+                    onTap: () => settings.setGroupNotifications(false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          AppScaleTap(
+            onTap: () => controller.toggleUnreadOnly(!unreadOnly),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: unreadOnly
+                    ? _NotifUi.unread
+                    : _NotifUi.card(context),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: unreadOnly
+                      ? _NotifUi.unread
+                      : AppUi.cardBorder(context),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    unreadOnly
+                        ? Icons.mark_unread_chat_alt_rounded
+                        : Icons.mark_unread_chat_alt_outlined,
+                    size: 15,
+                    color: unreadOnly
+                        ? Colors.white
+                        : (totalUnread > 0
+                            ? _NotifUi.unread
+                            : (isDark ? Colors.white70 : Colors.black54)),
+                  ),
+                  if (totalUnread > 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '$totalUnread',
+                      style: openSansNumeric.copyWith(
+                        fontSize: 11.5,
+                        color: unreadOnly ? Colors.white : _NotifUi.unread,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          AppScaleTap(
+            onTap: () => _showFilterBottomSheet(context),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: hasFilters
+                    ? _NotifUi.accent
+                    : _NotifUi.card(context),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: hasFilters
+                      ? _NotifUi.accent
+                      : AppUi.cardBorder(context),
+                ),
+              ),
+              child: Icon(
+                Icons.tune_rounded,
+                size: 17,
+                color: hasFilters
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : Colors.black87),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   void _showMenu(BuildContext context) {
@@ -678,18 +846,18 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     );
   }
 
-  void _confirmClear() {
-    Get.defaultDialog(
+  Future<void> _confirmClear() async {
+    final ok = await AppConfirmDialog.show(
+      context,
       title: 'Clear History?',
-      middleText: 'This will delete all saved notifications permanently.',
-      textConfirm: 'Clear',
-      textCancel: 'Cancel',
-      confirmTextColor: Colors.white,
-      onConfirm: () {
-        controller.clearHistory();
-        Get.back();
-      },
+      message: 'This will delete all saved notifications permanently.',
+      icon: Icons.delete_sweep_rounded,
+      confirmLabel: 'Clear All',
+      isDestructive: true,
     );
+    if (ok) {
+      controller.clearHistory();
+    }
   }
 
   Future<void> _pickCustomRange(StateSetter setModalState) async {
@@ -971,25 +1139,76 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
   }
 
   Widget _emptyHistory(BuildContext context) {
+    final hasFilters = controller.searchQuery.value.isNotEmpty ||
+        controller.unreadOnly.value ||
+        controller.timeFilter.value != 'All' ||
+        controller.selectedApp.value != 'All';
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.notifications_off_outlined,
-              size: 48, color: _NotifUi.muted(context, 0.35)),
-          const SizedBox(height: 12),
-          Text(
-            controller.permissionGranted.value
-                ? 'Waiting for notifications…\nSend a message in TikTok or WhatsApp to test.'
-                : 'Turn on notification access to start saving history.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: _NotifUi.muted(context, 0.55),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 78,
+              height: 78,
+              decoration: BoxDecoration(
+                color: _NotifUi.accent.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                hasFilters
+                    ? Icons.filter_alt_off_rounded
+                    : Icons.notifications_none_rounded,
+                size: 38,
+                color: _NotifUi.accent,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 14),
+            Text(
+              hasFilters
+                  ? 'No matching notifications'
+                  : (controller.permissionGranted.value
+                      ? 'Waiting for notifications'
+                      : 'Notification access is off'),
+              style: openSansBold.copyWith(fontSize: 16),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasFilters
+                  ? 'Try clearing search or active filters to see all saved history.'
+                  : (controller.permissionGranted.value
+                      ? 'Incoming alerts from WhatsApp, Messenger & other apps will appear here automatically.'
+                      : 'Enable notification access above to start capturing alerts safely offline.'),
+              textAlign: TextAlign.center,
+              style: openSansRegular.copyWith(
+                fontSize: 13,
+                height: 1.4,
+                color: _NotifUi.muted(context, 0.6),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (hasFilters)
+              OutlinedButton.icon(
+                onPressed: () {
+                  _searchController.clear();
+                  controller.resetFilters();
+                  controller.clearSearch();
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: const Text('Reset Filters'),
+              )
+            else if (!controller.permissionGranted.value)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: _NotifUi.accent),
+                onPressed: controller.requestAccessAndStart,
+                icon: const Icon(Icons.notifications_active_rounded, size: 17),
+                label: const Text('Enable Access'),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1019,23 +1238,17 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     final items = controller.filteredNotifications;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ListView.separated(
+    return ListView.builder(
       physics: SmoothScroll.physics,
-      cacheExtent: SmoothScroll.cacheExtent,
       addAutomaticKeepAlives: false,
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 20),
       itemCount: items.length,
-      separatorBuilder: (_, _) => Divider(
-        height: 1,
-        thickness: 0.6,
-        indent: 76,
-        color: isDark ? Colors.white12 : Colors.grey.shade300,
-      ),
       itemBuilder: (context, index) {
         final n = items[index];
         final appName = notificationAppName(n.packageName);
         final appColor = notificationAppColor(n.packageName);
         final preview = n.text.trim().isNotEmpty ? n.text.trim() : n.title;
+        final unread = !n.isRead;
 
         return Dismissible(
           key: ValueKey('flat_${n.id}_${n.key}'),
@@ -1047,7 +1260,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
             message: 'Remove this saved notification?',
           ),
           onDismissed: (_) => controller.deleteNotification(n.id),
-          child: InkWell(
+          child: AppScaleTap(
             onTap: () => _showNotificationDetailSheet(
               context,
               controller: controller,
@@ -1056,81 +1269,127 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
               packageName: n.packageName,
               appColor: appColor,
             ),
-            onLongPress: () => _showCopyShareSheet(
-              context,
-              message: n,
-              appName: appName,
-            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  _AppIcon(
-                    packageName: n.packageName,
-                    size: 48,
-                    fallbackLabel: safeInitial(appName),
-                    fallbackColor: appColor,
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Material(
+                color: unread
+                    ? (isDark
+                        ? _NotifUi.accent.withValues(alpha: 0.12)
+                        : _NotifUi.accent.withValues(alpha: 0.06))
+                    : _NotifUi.card(context),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: _NotifUi.border(context, unread: unread),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => _showNotificationDetailSheet(
+                  context,
+                  controller: controller,
+                  message: n,
+                  appName: appName,
+                  packageName: n.packageName,
+                  appColor: appColor,
+                ),
+                onLongPress: () => _showCopyShareSheet(
+                  context,
+                  message: n,
+                  appName: appName,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      _AppIcon(
+                        packageName: n.packageName,
+                        size: 46,
+                        fallbackLabel: safeInitial(appName),
+                        fallbackColor: appColor,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                n.senderName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: n.isRead
-                                      ? FontWeight.w600
-                                      : FontWeight.w700,
-                                  fontSize: 15,
-                                  color: isDark ? Colors.white : Colors.black87,
+                            Row(
+                              children: [
+                                if (unread)
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    margin: const EdgeInsets.only(right: 6),
+                                    decoration: const BoxDecoration(
+                                      color: _NotifUi.unread,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: Text(
+                                    n.senderName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: (unread
+                                            ? openSansBold
+                                            : openSansSemiBold)
+                                        .copyWith(
+                                      fontSize: 14.5,
+                                      color: isDark
+                                          ? Colors.white
+                                          : Colors.black87,
+                                    ),
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  DateFormat('hh:mm a').format(n.timestamp),
+                                  style: openSansNumeric.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: unread
+                                        ? _NotifUi.accent
+                                        : _NotifUi.muted(context, 0.55),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              appName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: openSansSemiBold.copyWith(
+                                fontSize: 11,
+                                color: appColor,
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(height: 3),
                             Text(
-                              DateFormat('hh:mm a').format(n.timestamp),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _NotifUi.muted(context, 0.55),
+                              preview,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: openSansRegular.copyWith(
+                                fontSize: 12.5,
+                                height: 1.32,
+                                color: _NotifUi.muted(
+                                  context,
+                                  unread ? 0.82 : 0.62,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          appName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: _NotifUi.muted(context, 0.5),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          preview,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            fontWeight:
-                                n.isRead ? FontWeight.w400 : FontWeight.w500,
-                            color: _NotifUi.muted(
-                                context, n.isRead ? 0.6 : 0.78),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
+            ),
             ),
           ),
         );
@@ -1142,154 +1401,249 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     final appKeys = controller.groupedNotifications.keys.toList();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-      return ListView.separated(
-        physics: SmoothScroll.physics,
-        cacheExtent: SmoothScroll.cacheExtent,
-        addAutomaticKeepAlives: false,
-        padding: EdgeInsets.zero,
-        itemCount: appKeys.length,
-        separatorBuilder: (_, _) => Divider(
-          height: 1,
-          thickness: 0.6,
-          indent: 76,
-          color: isDark ? Colors.white12 : Colors.grey.shade300,
-        ),
-        itemBuilder: (context, index) {
-          final packageName = appKeys[index];
-          final appNotifs = controller.groupedNotifications[packageName]!;
-          final latestNotif = appNotifs.first;
-          final unreadCount = controller.unreadCountForApp(packageName);
-          final totalCount = appNotifs.length;
-          final badgeCount = unreadCount > 0 ? unreadCount : totalCount;
-          final hasUnread = unreadCount > 0;
-          final preview = latestNotif.text.trim().isNotEmpty
-              ? latestNotif.text.trim()
-              : latestNotif.title;
+    return ListView.builder(
+      physics: SmoothScroll.physics,
+      addAutomaticKeepAlives: false,
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 20),
+      itemCount: appKeys.length,
+      itemBuilder: (context, index) {
+        final packageName = appKeys[index];
+        final appNotifs = controller.groupedNotifications[packageName]!;
+        final latestNotif = appNotifs.first;
+        final unreadCount = controller.unreadCountForApp(packageName);
+        final totalCount = appNotifs.length;
+        final badgeCount = unreadCount > 0 ? unreadCount : totalCount;
+        final hasUnread = unreadCount > 0;
+        final preview = latestNotif.text.trim().isNotEmpty
+            ? latestNotif.text.trim()
+            : latestNotif.title;
+        final appName = notificationAppName(packageName);
+        final appColor = notificationAppColor(packageName);
 
-          return Dismissible(
-            key: ValueKey('app_$packageName'),
-            direction: DismissDirection.endToStart,
-            background: _swipeDeleteBackground(),
-            confirmDismiss: (_) => _confirmDeleteNotification(
-              context,
-              title: 'Delete notifications?',
-              message:
-                  'Remove all saved notifications from ${notificationAppName(packageName)}? This cannot be undone.',
-            ),
-            onDismissed: (_) => controller.deleteByPackage(packageName),
-            child: InkWell(
-              onTap: () {
-                Get.toNamed(
-                  Routes.notificationApp,
-                  arguments: {
-                    'packageName': packageName,
-                    'appName': notificationAppName(packageName),
-                    'appColor': notificationAppColor(packageName),
-                  },
-                );
-              },
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        _AppIcon(
-                          packageName: packageName,
-                          size: 48,
-                          fallbackLabel: safeInitial(notificationAppName(packageName)),
-                          fallbackColor: notificationAppColor(packageName),
-                        ),
-                        Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: Container(
-                            constraints: const BoxConstraints(
-                                minWidth: 18, minHeight: 18),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            decoration: BoxDecoration(
-                              color: _NotifUi.accent,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isDark
-                                    ? _NotifUi.pageDark
-                                    : Colors.white,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Text(
-                              badgeCount > 99 ? '99+' : '$badgeCount',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                height: 1.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        return Dismissible(
+          key: ValueKey('app_$packageName'),
+          direction: DismissDirection.endToStart,
+          background: _swipeDeleteBackground(),
+          confirmDismiss: (_) => _confirmDeleteNotification(
+            context,
+            title: 'Delete notifications?',
+            message:
+                'Remove all saved notifications from $appName? This cannot be undone.',
+          ),
+          onDismissed: (_) => controller.deleteByPackage(packageName),
+          child: AppScaleTap(
+            onTap: () {
+              Get.toNamed(
+                Routes.notificationApp,
+                arguments: {
+                  'packageName': packageName,
+                  'appName': appName,
+                  'appColor': appColor,
+                },
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Material(
+                color: _NotifUi.card(context),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: _NotifUi.border(context, unread: hasUnread),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  Get.toNamed(
+                    Routes.notificationApp,
+                    arguments: {
+                      'packageName': packageName,
+                      'appName': appName,
+                      'appColor': appColor,
+                    },
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
+                          _AppIcon(
+                            packageName: packageName,
+                            size: 46,
+                            fallbackLabel: safeInitial(appName),
+                            fallbackColor: appColor,
+                          ),
+                          Positioned(
+                            right: -3,
+                            bottom: -3,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 20,
+                                minHeight: 20,
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 5),
+                              decoration: BoxDecoration(
+                                color: hasUnread
+                                    ? _NotifUi.unread
+                                    : _NotifUi.accent,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _NotifUi.card(context),
+                                  width: 1.8,
+                                ),
+                              ),
+                              child: Center(
                                 child: Text(
-                                  notificationAppName(packageName),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                    color: isDark
-                                        ? Colors.white
-                                        : Colors.black87,
+                                  badgeCount > 99 ? '99+' : '$badgeCount',
+                                  style: openSansNumeric.copyWith(
+                                    color: Colors.white,
+                                    fontSize: 10,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                DateFormat('hh:mm a')
-                                    .format(latestNotif.timestamp),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _NotifUi.muted(context, 0.55),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            preview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.3,
-                              fontWeight: hasUnread
-                                  ? FontWeight.w500
-                                  : FontWeight.w400,
-                              color: _NotifUi.muted(
-                                  context, hasUnread ? 0.78 : 0.6),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    appName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: openSansBold.copyWith(
+                                      fontSize: 15,
+                                      color: isDark
+                                          ? Colors.white
+                                          : Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  DateFormat('hh:mm a')
+                                      .format(latestNotif.timestamp),
+                                  style: openSansNumeric.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: hasUnread
+                                        ? _NotifUi.unread
+                                        : _NotifUi.muted(context, 0.55),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${latestNotif.senderName}: $preview',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: openSansRegular.copyWith(
+                                fontSize: 12.5,
+                                height: 1.32,
+                                fontWeight: hasUnread
+                                    ? FontWeight.w500
+                                    : FontWeight.w400,
+                                color: _NotifUi.muted(
+                                  context,
+                                  hasUnread ? 0.84 : 0.62,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 19,
+                        color: _NotifUi.muted(context, 0.35),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          );
-        },
-      );
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ModeTogglePill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeTogglePill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Expanded(
+      child: AppScaleTap(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? _NotifUi.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: selected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : Colors.black87),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: openSansSemiBold.copyWith(
+                    fontSize: 11.5,
+                    color: selected
+                        ? Colors.white
+                        : (isDark ? Colors.white70 : Colors.black87),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1333,11 +1687,12 @@ class _FilterChip extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final unselectedText = isDark ? Colors.white70 : Colors.black87;
 
-    return InkWell(
+    return AppScaleTap(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
               ? _NotifUi.accent
@@ -1346,10 +1701,9 @@ class _FilterChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(
+          style: openSansSemiBold.copyWith(
             color: isSelected ? Colors.white : unselectedText,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            fontSize: 11.5,
+            fontSize: 12,
           ),
         ),
       ),
@@ -1410,17 +1764,15 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: isDark ? _NotifUi.pageDark : _NotifUi.pageLight,
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
+    return AppUi.gradientScaffold(
+      context: context,
       appBar: AppBar(
-        backgroundColor: _NotifUi.accent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actionsIconTheme: const IconThemeData(color: Colors.white),
+        centerTitle: false,
+        leadingWidth: 44,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
           tooltip: 'Back',
           onPressed: () {
             if (controller.searchQuery.value.isNotEmpty) {
@@ -1429,26 +1781,42 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
             Get.back();
           },
         ),
+        titleSpacing: 4,
         title: Obx(() {
           controller.readStateVersion.value;
           controller.notifications.length;
           final total = controller.notificationsForApp(widget.packageName).length;
-          return Column(
+          return Row(
             children: [
-              Text(
-                widget.appName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 17,
-                  color: Colors.white,
-                ),
+              _AppIcon(
+                packageName: widget.packageName,
+                size: 34,
+                fallbackLabel: safeInitial(widget.appName),
+                fallbackColor: widget.appColor,
               ),
-              Text(
-                '$total Notifications',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.appName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: openSansBold.copyWith(
+                        fontSize: 16,
+                        color: titleColor,
+                      ),
+                    ),
+                    Text(
+                      '$total notifications',
+                      style: openSansNumeric.copyWith(
+                        color: _NotifUi.muted(context, 0.55),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1458,7 +1826,7 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
           IconButton(
             icon: Icon(
               _showSearch ? Icons.close_rounded : Icons.search_rounded,
-              size: 22,
+              size: 20,
             ),
             tooltip: 'Search',
             onPressed: _toggleSearch,
@@ -1474,34 +1842,42 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
               alignment: Alignment.topCenter,
               child: _showSearch
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: controller.updateSearch,
-                        autofocus: true,
-                        style: const TextStyle(fontSize: 13),
-                        decoration: InputDecoration(
-                          hintText: 'Search ${widget.appName}...',
-                          hintStyle: TextStyle(
-                            fontSize: 12.5,
-                            color: _NotifUi.muted(context, 0.45),
-                          ),
-                          prefixIcon: Icon(Icons.search,
-                              size: 18, color: _NotifUi.muted(context, 0.45)),
-                          suffixIcon: IconButton(
-                            icon: const Icon(Icons.close, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              controller.clearSearch();
-                            },
-                          ),
-                          filled: true,
-                          fillColor: _NotifUi.card(context),
-                          contentPadding: const EdgeInsets.symmetric(
-                              vertical: 8, horizontal: 12),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
+                      padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: _NotifUi.card(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppUi.cardBorder(context)),
+                        ),
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: controller.updateSearch,
+                          autofocus: true,
+                          style: openSansRegular.copyWith(fontSize: 13.5),
+                          decoration: InputDecoration(
+                            hintText: 'Search ${widget.appName}...',
+                            hintStyle: openSansRegular.copyWith(
+                              fontSize: 12.5,
+                              color: _NotifUi.muted(context, 0.48),
+                            ),
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              size: 19,
+                              color: _NotifUi.muted(context, 0.5),
+                            ),
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 17),
+                              onPressed: () {
+                                _searchController.clear();
+                                controller.clearSearch();
+                              },
+                            ),
+                            filled: false,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 12,
+                            ),
+                            border: InputBorder.none,
                           ),
                         ),
                       ),
@@ -1521,28 +1897,23 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
                   return Center(
                     child: Text(
                       'No messages found',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: openSansMedium.copyWith(
+                        fontSize: 13.5,
                         color: _NotifUi.muted(context, 0.55),
                       ),
                     ),
                   );
                 }
 
-                return ListView.separated(
+                return ListView.builder(
                   physics: SmoothScroll.physics,
-                  cacheExtent: SmoothScroll.cacheExtent,
                   addAutomaticKeepAlives: false,
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
                   itemCount: items.length,
-                  separatorBuilder: (_, _) => Divider(
-                    height: 1,
-                    thickness: 0.6,
-                    color: isDark ? Colors.white12 : Colors.grey.shade300,
-                  ),
                   itemBuilder: (context, index) {
                     final n = items[index];
-                    final when = DateFormat('dd MMM yyyy hh:mm a')
+                    final unread = !n.isRead;
+                    final when = DateFormat('dd MMM · hh:mm a')
                         .format(n.timestamp);
                     return Dismissible(
                       key: ValueKey('notif_${n.id}_${n.key}'),
@@ -1554,72 +1925,111 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
                         message: 'Remove this saved notification?',
                       ),
                       onDismissed: (_) => controller.deleteNotification(n.id),
-                      child: InkWell(
-                        onTap: () {
-                          _showNotificationDetailSheet(
-                            context,
-                            controller: controller,
-                            message: n,
-                            appName: widget.appName,
-                            packageName: widget.packageName,
-                            appColor: widget.appColor,
-                          );
-                        },
-                        onLongPress: () => _showCopyShareSheet(
+                      child: AppScaleTap(
+                        onTap: () => _showNotificationDetailSheet(
                           context,
+                          controller: controller,
                           message: n,
                           appName: widget.appName,
+                          packageName: widget.packageName,
+                          appColor: widget.appColor,
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${widget.appName} - $when',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: _NotifUi.muted(context, 0.55),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      n.senderName,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? Colors.white
-                                            : Colors.black87,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      n.text,
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        height: 1.35,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : Colors.black54,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: Material(
+                            color: unread
+                                ? (isDark
+                                    ? _NotifUi.accent.withValues(alpha: 0.12)
+                                    : _NotifUi.accent.withValues(alpha: 0.06))
+                                : _NotifUi.card(context),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                              side: BorderSide(
+                                color: _NotifUi.border(context, unread: unread),
                               ),
-                              const SizedBox(width: 12),
-                              _AppIcon(
-                                packageName: widget.packageName,
-                                size: 40,
-                                fallbackLabel: safeInitial(widget.appName),
-                                fallbackColor: widget.appColor,
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => _showNotificationDetailSheet(
+                              context,
+                              controller: controller,
+                              message: n,
+                              appName: widget.appName,
+                              packageName: widget.packageName,
+                              appColor: widget.appColor,
+                            ),
+                            onLongPress: () => _showCopyShareSheet(
+                              context,
+                              message: n,
+                              appName: widget.appName,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _SenderIconOrFallback(
+                                    message: n,
+                                    packageName: widget.packageName,
+                                    appName: widget.appName,
+                                    appColor: widget.appColor,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                n.senderName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: (unread
+                                                        ? openSansBold
+                                                        : openSansSemiBold)
+                                                    .copyWith(
+                                                  fontSize: 14.5,
+                                                  color: isDark
+                                                      ? Colors.white
+                                                      : Colors.black87,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              when,
+                                              style: openSansNumeric.copyWith(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                                color: _NotifUi.muted(
+                                                    context, 0.5),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          n.text,
+                                          style: openSansRegular.copyWith(
+                                            fontSize: 13,
+                                            height: 1.38,
+                                            color: isDark
+                                                ? Colors.white70
+                                                : Colors.black54,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
+                        ),
                         ),
                       ),
                     );
@@ -1631,6 +2041,38 @@ class _AppNotificationsScreenState extends State<AppNotificationsScreen> {
         ),
       ),
     );
+  }
+}
+
+class _SenderIconOrFallback extends StatelessWidget {
+  final NotificationModel message;
+  final String packageName;
+  final String appName;
+  final Color appColor;
+
+  const _SenderIconOrFallback({
+    required this.message,
+    required this.packageName,
+    required this.appName,
+    required this.appColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final appIcon = _AppIcon(
+      packageName: packageName,
+      size: 40,
+      fallbackLabel: safeInitial(appName),
+      fallbackColor: appColor,
+    );
+    if (message.senderIcon != null && message.senderIcon!.isNotEmpty) {
+      return _SenderIcon(
+        senderIcon: message.senderIcon!,
+        size: 40,
+        appIcon: appIcon,
+      );
+    }
+    return appIcon;
   }
 }
 
@@ -1658,13 +2100,16 @@ class _AppIconState extends State<_AppIcon> {
   @override
   void initState() {
     super.initState();
-    _iconFuture = _resolveIcon();
+    if (!_iconCache.containsKey(widget.packageName)) {
+      _iconFuture = _resolveIcon();
+    }
   }
 
   @override
   void didUpdateWidget(covariant _AppIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.packageName != widget.packageName) {
+    if (oldWidget.packageName != widget.packageName &&
+        !_iconCache.containsKey(widget.packageName)) {
       _iconFuture = _resolveIcon();
     }
   }
@@ -1726,16 +2171,18 @@ class _IconCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
-      child: Image.memory(
-        bytes,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.low,
-        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
-        cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+    return RepaintBoundary(
+      child: ClipOval(
+        child: Image.memory(
+          bytes,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.low,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+          cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        ),
       ),
     );
   }
@@ -1862,17 +2309,17 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Scaffold(
-      backgroundColor: isDark ? _NotifUi.pageDark : _NotifUi.pageLight,
+    return AppUi.gradientScaffold(
+      context: context,
       appBar: AppBar(
+        centerTitle: false,
+        leadingWidth: 44,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
           tooltip: 'Back to ${widget.appName}',
           onPressed: () => Get.back(),
         ),
-        titleSpacing: 0,
+        titleSpacing: 4,
         title: Row(
           children: [
             Obx(() {
@@ -1885,10 +2332,10 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
               if (icon != null) {
                 return _SenderIcon(
                   senderIcon: icon,
-                  size: 34,
+                  size: 36,
                   appIcon: _AppIcon(
                     packageName: widget.packageName,
-                    size: 34,
+                    size: 36,
                     fallbackLabel: safeInitial(widget.senderName),
                     fallbackColor: widget.appColor,
                   ),
@@ -1896,12 +2343,12 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
               }
               return _AppIcon(
                 packageName: widget.packageName,
-                size: 34,
+                size: 36,
                 fallbackLabel: safeInitial(widget.senderName),
                 fallbackColor: widget.appColor,
               );
             }),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1910,8 +2357,7 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
                     widget.senderName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 13.5),
+                    style: openSansBold.copyWith(fontSize: 15),
                   ),
                   Obx(() {
                     controller.readStateVersion.value;
@@ -1923,9 +2369,9 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
                       '${widget.appName} · $count',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: _NotifUi.muted(context, 0.5),
+                      style: openSansMedium.copyWith(
+                        fontSize: 11,
+                        color: _NotifUi.muted(context, 0.55),
                       ),
                     );
                   }),
@@ -1934,9 +2380,6 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
             ),
           ],
         ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
       ),
       body: Obx(() {
         controller.notifications.length;
@@ -1950,7 +2393,10 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
           return Center(
             child: Text(
               'No messages yet',
-              style: TextStyle(fontSize: 13, color: _NotifUi.muted(context, 0.55)),
+              style: openSansMedium.copyWith(
+                fontSize: 13.5,
+                color: _NotifUi.muted(context, 0.55),
+              ),
             ),
           );
         }
@@ -1970,9 +2416,8 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
         return ListView.builder(
           controller: _scrollController,
           physics: SmoothScroll.physics,
-          cacheExtent: SmoothScroll.cacheExtent,
           addAutomaticKeepAlives: false,
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 20),
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
           itemCount: rows.length,
           itemBuilder: (context, index) {
             final row = rows[index];
@@ -1981,19 +2426,17 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
                 child: Container(
                   margin: const EdgeInsets.symmetric(vertical: 10),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.white,
+                    color: _NotifUi.card(context),
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppUi.cardBorder(context)),
                   ),
                   child: Text(
                     row,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: _NotifUi.muted(context, 0.5),
+                    style: openSansSemiBold.copyWith(
+                      fontSize: 10.5,
+                      color: _NotifUi.muted(context, 0.58),
                     ),
                   ),
                 ),
@@ -2004,17 +2447,7 @@ class _SenderConversationScreenState extends State<SenderConversationScreen> {
             return Dismissible(
               key: ValueKey('msg_${m.id}'),
               direction: DismissDirection.endToStart,
-              background: Container(
-                alignment: Alignment.centerRight,
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Colors.white, size: 22),
-              ),
+              background: _swipeDeleteBackground(),
               confirmDismiss: (_) => _confirmDeleteNotification(
                 context,
                 title: 'Delete message?',
@@ -2076,22 +2509,22 @@ class _ChatBubble extends StatelessWidget {
     final unread = !message.isRead;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 9),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           child: Ink(
-            padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
             decoration: BoxDecoration(
               color: unread
                   ? (isDark
                       ? _NotifUi.accent.withValues(alpha: 0.14)
                       : _NotifUi.accent.withValues(alpha: 0.07))
                   : (isDark ? _NotifUi.bubbleDark : _NotifUi.bubbleLight),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: _NotifUi.border(context, unread: unread),
               ),
@@ -2100,18 +2533,17 @@ class _ChatBubble extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
-                  radius: 16,
-                  backgroundColor: appColor.withValues(alpha: 0.18),
+                  radius: 18,
+                  backgroundColor: appColor.withValues(alpha: 0.16),
                   child: Text(
                     safeInitial(message.senderName),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                    style: openSansBold.copyWith(
+                      fontSize: 13,
                       color: appColor,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2123,28 +2555,23 @@ class _ChatBubble extends StatelessWidget {
                               message.senderName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: unread
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                                fontSize: 12,
-                              ),
+                              style: (unread ? openSansBold : openSansSemiBold)
+                                  .copyWith(fontSize: 13),
                             ),
                           ),
                           if (message.count > 1) ...[
                             Container(
                               margin: const EdgeInsets.only(right: 6),
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 1.5),
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: appColor.withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 '×${message.count}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                                style: openSansNumeric.copyWith(
+                                  fontSize: 10.5,
                                   color: appColor,
                                 ),
                               ),
@@ -2152,14 +2579,14 @@ class _ChatBubble extends StatelessWidget {
                           ],
                           Text(
                             DateFormat('hh:mm a').format(message.timestamp),
-                            style: TextStyle(
-                              fontSize: 10,
+                            style: openSansNumeric.copyWith(
+                              fontSize: 10.5,
                               fontWeight: unread
                                   ? FontWeight.w600
                                   : FontWeight.w400,
                               color: unread
                                   ? _NotifUi.accent
-                                  : _NotifUi.muted(context, 0.42),
+                                  : _NotifUi.muted(context, 0.45),
                             ),
                           ),
                         ],
@@ -2167,12 +2594,12 @@ class _ChatBubble extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         message.text,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.35,
+                        style: openSansRegular.copyWith(
+                          fontSize: 13,
+                          height: 1.38,
                           fontWeight:
                               unread ? FontWeight.w500 : FontWeight.w400,
-                          color: _NotifUi.muted(context, unread ? 0.88 : 0.7),
+                          color: _NotifUi.muted(context, unread ? 0.9 : 0.72),
                         ),
                       ),
                       if (message.count > 1) ...[
