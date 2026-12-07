@@ -184,7 +184,7 @@ class NotificationHistoryController extends GetxController {
     }
     unawaited(_initService());
     _periodicSync = Timer.periodic(
-      const Duration(seconds: 1),
+      const Duration(seconds: 3),
       (_) => unawaited(_drainPendingQueue()),
     );
   }

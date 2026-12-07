@@ -38,14 +38,14 @@ class _AnimatedDialogShellState extends State<AnimatedDialogShell>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 340),
     );
-    _scale = Tween<double>(begin: 0.88, end: 1.0).animate(
+    _scale = Tween<double>(begin: 0.85, end: 1.0).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _slide = Tween<Offset>(
-      begin: const Offset(0, 0.05),
+      begin: const Offset(0, 0.06),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
@@ -74,6 +74,8 @@ class _AnimatedDialogShellState extends State<AnimatedDialogShell>
           child: Dialog(
             backgroundColor: bg,
             elevation: 16,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(widget.borderRadius),
               side: BorderSide(
@@ -251,6 +253,7 @@ class MotionProgressBar extends StatefulWidget {
   final String? trailingText;
   final IconData? icon;
   final bool indeterminate;
+  final bool animate;
 
   const MotionProgressBar({
     super.key,
@@ -261,6 +264,7 @@ class MotionProgressBar extends StatefulWidget {
     this.trailingText,
     this.icon,
     this.indeterminate = false,
+    this.animate = true,
   });
 
   @override
@@ -271,13 +275,28 @@ class _MotionProgressBarState extends State<MotionProgressBar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _shimmerController;
 
+  bool get _shouldAnimate => widget.animate || widget.indeterminate;
+
   @override
   void initState() {
     super.initState();
     _shimmerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat();
+    );
+    if (_shouldAnimate) {
+      _shimmerController.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MotionProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_shouldAnimate && !_shimmerController.isAnimating) {
+      _shimmerController.repeat();
+    } else if (!_shouldAnimate && _shimmerController.isAnimating) {
+      _shimmerController.stop();
+    }
   }
 
   @override
@@ -290,6 +309,7 @@ class _MotionProgressBarState extends State<MotionProgressBar>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final clamped = widget.progress.clamp(0.0, 1.0);
+    final trackColor = isDark ? Colors.white10 : Colors.grey.shade200;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -348,34 +368,55 @@ class _MotionProgressBarState extends State<MotionProgressBar>
           ),
           const SizedBox(height: 6),
         ],
-        TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: clamped),
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          builder: (context, animatedValue, _) {
-            return AnimatedBuilder(
-              animation: _shimmerController,
-              builder: (context, _) {
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(widget.height),
-                  child: Container(
-                    height: widget.height,
-                    width: double.infinity,
-                    color: isDark ? Colors.white10 : Colors.grey.shade200,
-                    child: CustomPaint(
-                      painter: _MotionLinearBarPainter(
-                        progress: animatedValue,
-                        shimmer: _shimmerController.value,
-                        color: widget.color,
-                        indeterminate: widget.indeterminate,
+        if (!_shouldAnimate)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(widget.height),
+            child: Container(
+              height: widget.height,
+              width: double.infinity,
+              color: trackColor,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: clamped,
+                heightFactor: 1.0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: widget.color,
+                    borderRadius: BorderRadius.circular(widget.height),
+                  ),
+                ),
+              ),
+            ),
+          )
+        else
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: clamped),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedValue, _) {
+              return AnimatedBuilder(
+                animation: _shimmerController,
+                builder: (context, _) {
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(widget.height),
+                    child: Container(
+                      height: widget.height,
+                      width: double.infinity,
+                      color: trackColor,
+                      child: CustomPaint(
+                        painter: _MotionLinearBarPainter(
+                          progress: animatedValue,
+                          shimmer: _shimmerController.value,
+                          color: widget.color,
+                          indeterminate: widget.indeterminate,
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
+                  );
+                },
+              );
+            },
+          ),
       ],
     );
   }
@@ -396,19 +437,24 @@ class _MotionLinearBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final light = Color.lerp(color, Colors.white, 0.35)!;
+    final light = Color.lerp(color, Colors.lightBlueAccent, 0.45)!;
+    final crest = Color.lerp(color, Colors.white, 0.42)!;
+
     if (indeterminate) {
-      final segWidth = size.width * 0.38;
+      final segWidth = size.width * 0.42;
       final left = (size.width + segWidth) * shimmer - segWidth;
       final rect = Rect.fromLTWH(left, 0, segWidth, size.height);
+      final rrect = RRect.fromRectAndRadius(rect, Radius.circular(size.height));
       final paint = Paint()
         ..shader = LinearGradient(
-          colors: [color.withValues(alpha: 0.1), color, light, color.withValues(alpha: 0.1)],
+          colors: [
+            color.withValues(alpha: 0.08),
+            color,
+            light,
+            color.withValues(alpha: 0.08),
+          ],
         ).createShader(rect);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(size.height)),
-        paint,
-      );
+      canvas.drawRRect(rrect, paint);
       return;
     }
 
@@ -416,31 +462,68 @@ class _MotionLinearBarPainter extends CustomPainter {
     if (fillWidth <= 0) return;
 
     final fillRect = Rect.fromLTWH(0, 0, fillWidth, size.height);
+    final fillRRect = RRect.fromRectAndRadius(
+      fillRect,
+      Radius.circular(size.height),
+    );
+
+    canvas.save();
+    canvas.clipRRect(fillRRect);
+
+    // Base fluid gradient
     final basePaint = Paint()
       ..shader = LinearGradient(
         colors: [color, light],
       ).createShader(fillRect);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(fillRect, Radius.circular(size.height)),
-      basePaint,
-    );
+    canvas.drawRect(fillRect, basePaint);
 
-    // Moving highlight shimmer across the filled segment
-    final highlightX = fillWidth * shimmer;
+    // Overlapping animated liquid wave ribbon inside the bar
+    final wavePhase = shimmer * 2 * math.pi;
+    final wavePath = Path()..moveTo(0, size.height);
+    final amp = (size.height * 0.24).clamp(1.2, 3.0);
+    final baseY = size.height * 0.52;
+    for (double x = 0; x <= fillWidth; x += 4) {
+      final y = baseY + math.sin((x / 18.0) - wavePhase) * amp;
+      wavePath.lineTo(x, y);
+    }
+    wavePath
+      ..lineTo(fillWidth, size.height)
+      ..close();
+
+    final wavePaint = Paint()
+      ..shader = LinearGradient(
+        colors: [
+          crest.withValues(alpha: 0.28),
+          Colors.white.withValues(alpha: 0.16),
+        ],
+      ).createShader(fillRect);
+    canvas.drawPath(wavePath, wavePaint);
+
+    // Fluid shimmer surge moving left -> right
+    final highlightX = (fillWidth + 40) * shimmer - 20;
     final glowRect = Rect.fromLTWH(highlightX - 24, 0, 48, size.height);
     final glowPaint = Paint()
       ..shader = LinearGradient(
         colors: [
           Colors.white.withValues(alpha: 0.0),
-          Colors.white.withValues(alpha: 0.42),
+          Colors.white.withValues(alpha: 0.45),
           Colors.white.withValues(alpha: 0.0),
         ],
       ).createShader(glowRect);
-    canvas.save();
-    canvas.clipRRect(
-      RRect.fromRectAndRadius(fillRect, Radius.circular(size.height)),
-    );
     canvas.drawRect(glowRect, glowPaint);
+
+    // Soft glowing meniscus bead at the leading fluid tip
+    if (fillWidth > 6 && progress < 0.995) {
+      final tipPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.65)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      canvas.drawCircle(
+        Offset(fillWidth - 2, size.height / 2),
+        size.height * 0.48,
+        tipPaint,
+      );
+    }
+
     canvas.restore();
   }
 
@@ -452,8 +535,8 @@ class _MotionLinearBarPainter extends CustomPainter {
       indeterminate != oldDelegate.indeterminate;
 }
 
-/// Custom circular progress ring with gradient arc, glowing tip, animated icon,
-/// and smoothly animated percentage text.
+/// Custom liquid-wave sphere + glowing orbital progress ring with animated icon
+/// and smoothly interpolated percentage text.
 class MotionCircularProgress extends StatefulWidget {
   final double progress;
   final double size;
@@ -464,7 +547,7 @@ class MotionCircularProgress extends StatefulWidget {
   const MotionCircularProgress({
     super.key,
     required this.progress,
-    this.size = 148,
+    this.size = 154,
     this.color = _kBlue,
     this.icon = Icons.arrow_downward_rounded,
     this.subtitle = '',
@@ -475,12 +558,17 @@ class MotionCircularProgress extends StatefulWidget {
 }
 
 class _MotionCircularProgressState extends State<MotionCircularProgress>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  late final AnimationController _waveController;
   late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat();
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
@@ -489,6 +577,7 @@ class _MotionCircularProgressState extends State<MotionCircularProgress>
 
   @override
   void dispose() {
+    _waveController.dispose();
     _pulseController.dispose();
     super.dispose();
   }
@@ -500,15 +589,22 @@ class _MotionCircularProgressState extends State<MotionCircularProgress>
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: clamped),
-      duration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
       builder: (context, animatedProgress, _) {
         final percent = (animatedProgress * 100).round();
         return AnimatedBuilder(
-          animation: _pulseController,
+          animation: Listenable.merge([_waveController, _pulseController]),
           builder: (context, _) {
             final bounceY = -2.5 + 5.0 * _pulseController.value;
-            final ringGlow = 0.25 + 0.25 * _pulseController.value;
+            final ringGlow = 0.25 + 0.3 * _pulseController.value;
+            final onLiquid = animatedProgress > 0.52;
+            final textColor = onLiquid
+                ? Colors.white
+                : (isDark ? Colors.white : Colors.black87);
+            final subColor = onLiquid
+                ? Colors.white.withValues(alpha: 0.85)
+                : (isDark ? Colors.white60 : Colors.grey.shade600);
 
             return SizedBox(
               width: widget.size,
@@ -516,6 +612,17 @@ class _MotionCircularProgressState extends State<MotionCircularProgress>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
+                  // Rising liquid wave sphere inside the ring
+                  CustomPaint(
+                    size: Size.square(widget.size),
+                    painter: _LiquidWaveSpherePainter(
+                      progress: animatedProgress,
+                      wavePhase: _waveController.value,
+                      color: widget.color,
+                      isDark: isDark,
+                    ),
+                  ),
+                  // Outer glowing orbital arc
                   CustomPaint(
                     size: Size.square(widget.size),
                     painter: _MotionRingPainter(
@@ -533,16 +640,32 @@ class _MotionCircularProgressState extends State<MotionCircularProgress>
                         offset: Offset(0, bounceY),
                         child: Icon(
                           widget.icon,
-                          color: widget.color,
+                          color: onLiquid ? Colors.white : widget.color,
                           size: 28,
+                          shadows: onLiquid
+                              ? [
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.28),
+                                    blurRadius: 8,
+                                  ),
+                                ]
+                              : null,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '$percent%',
                         style: openSansExtraBold.copyWith(
-                          color: isDark ? Colors.white : Colors.black87,
-                          fontSize: 24,
+                          color: textColor,
+                          fontSize: 25,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withValues(
+                                alpha: onLiquid ? 0.3 : 0.08,
+                              ),
+                              blurRadius: 8,
+                            ),
+                          ],
                         ),
                       ),
                       if (widget.subtitle.isNotEmpty)
@@ -552,9 +675,7 @@ class _MotionCircularProgressState extends State<MotionCircularProgress>
                             widget.subtitle,
                             key: ValueKey(widget.subtitle),
                             style: openSansSemiBold.copyWith(
-                              color: isDark
-                                  ? Colors.white54
-                                  : Colors.grey.shade600,
+                              color: subColor,
                               fontSize: 10.5,
                             ),
                           ),
@@ -569,6 +690,111 @@ class _MotionCircularProgressState extends State<MotionCircularProgress>
       },
     );
   }
+}
+
+class _LiquidWaveSpherePainter extends CustomPainter {
+  final double progress;
+  final double wavePhase;
+  final Color color;
+  final bool isDark;
+
+  const _LiquidWaveSpherePainter({
+    required this.progress,
+    required this.wavePhase,
+    required this.color,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final innerRadius = (size.shortestSide / 2) - 10.0;
+    if (innerRadius <= 0) return;
+
+    final innerRect = Rect.fromCircle(center: center, radius: innerRadius);
+    final sphereClip = Path()..addOval(innerRect);
+
+    canvas.save();
+    canvas.clipPath(sphereClip);
+
+    // Subtle spherical background well
+    final bgPaint = Paint()
+      ..color = color.withValues(alpha: isDark ? 0.08 : 0.05);
+    canvas.drawRect(innerRect, bgPaint);
+
+    // Keep subtle fluid motion visible even at 0%
+    final effectiveFill = progress <= 0.0 ? 0.14 : (0.1 + 0.9 * progress);
+    final baseY = innerRect.bottom - (innerRect.height * effectiveFill);
+    final waveAmp = progress >= 0.99
+        ? 1.5
+        : (5.5 * (1.0 - (progress - 0.5).abs() * 0.45));
+    final phaseRad = wavePhase * 2 * math.pi;
+
+    final light = Color.lerp(color, Colors.lightBlueAccent, 0.45)!;
+
+    // Back translucent wave moving opposite phase
+    final backPath = Path()..moveTo(innerRect.left, innerRect.bottom);
+    for (double x = innerRect.left; x <= innerRect.right; x += 2) {
+      final norm = (x - innerRect.left) / innerRect.width;
+      final y = baseY +
+          math.cos((norm * 2 * math.pi) - phaseRad) * (waveAmp * 0.9);
+      backPath.lineTo(x, y);
+    }
+    backPath
+      ..lineTo(innerRect.right, innerRect.bottom)
+      ..close();
+
+    canvas.drawPath(
+      backPath,
+      Paint()..color = light.withValues(alpha: 0.36),
+    );
+
+    // Front rich gradient liquid wave
+    final frontPath = Path()..moveTo(innerRect.left, innerRect.bottom);
+    for (double x = innerRect.left; x <= innerRect.right; x += 2) {
+      final norm = (x - innerRect.left) / innerRect.width;
+      final y =
+          baseY + math.sin((norm * 2.2 * math.pi) + phaseRad) * waveAmp;
+      frontPath.lineTo(x, y);
+    }
+    frontPath
+      ..lineTo(innerRect.right, innerRect.bottom)
+      ..close();
+
+    final frontPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          light.withValues(alpha: 0.78),
+          color.withValues(alpha: 0.92),
+        ],
+      ).createShader(innerRect);
+    canvas.drawPath(frontPath, frontPaint);
+
+    // Subtle rising micro-bubbles inside the liquid
+    if (effectiveFill > 0.18) {
+      final bubblePaint = Paint()..color = Colors.white.withValues(alpha: 0.32);
+      for (var i = 0; i < 3; i++) {
+        final bProg = (wavePhase + i * 0.33) % 1.0;
+        final bx = innerRect.left + innerRect.width * (0.28 + i * 0.22);
+        final by =
+            innerRect.bottom - ((innerRect.bottom - baseY) * bProg);
+        if (by > baseY + 6) {
+          canvas.drawCircle(Offset(bx, by), 2.2 + (i % 2), bubblePaint);
+        }
+      }
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiquidWaveSpherePainter oldDelegate) =>
+      progress != oldDelegate.progress ||
+      wavePhase != oldDelegate.wavePhase ||
+      color != oldDelegate.color ||
+      isDark != oldDelegate.isDark;
 }
 
 class _MotionRingPainter extends CustomPainter {

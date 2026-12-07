@@ -17,6 +17,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:storage_space/storage_space.dart';
 import '../../core/app_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/hive_bootstrap.dart';
 import '../../core/style.dart';
 import 'widgets/downloader_motion_widgets.dart';
 
@@ -173,10 +174,21 @@ class VideoDownloaderController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    reloadPreferences();
-    _loadHistory();
-    calculateStorageUsage();
-    calculateCacheSize();
+    if (HiveBootstrap.ready) {
+      reloadPreferences();
+      loadHistoryOnBoot();
+    }
+    // Delay disk/platform storage scans so app cold start renders immediately.
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (isClosed) return;
+      calculateStorageUsage();
+      calculateCacheSize();
+    });
+  }
+
+  void loadHistoryOnBoot() {
+    if (historyBox != null && historyBox!.isOpen) return;
+    unawaited(_loadHistory());
   }
 
   Box? get _settingsBox => Hive.isBoxOpen(AppConstants.boxAppSettings)
@@ -444,10 +456,12 @@ class VideoDownloaderController extends GetxController {
 
   void selectMedia(ResolvedMedia media) {
     selectedMedia.value = media;
-    selectedStream.value = _pickDefaultStream(
-      media.streams,
-      selectedFormat.value == 'audio',
-    );
+    selectedStream.value = media.isImageLike
+        ? null
+        : _pickDefaultStream(
+            media.streams,
+            selectedFormat.value == 'audio',
+          );
     currentVideo.value = VideoModel(
       url: media.sourceUrl,
       title: media.title,
@@ -518,6 +532,112 @@ class VideoDownloaderController extends GetxController {
     downloadStatusText.value = 'Cancelled';
   }
 
+  static const Set<String> _imageExtensions = {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'heic',
+    'bmp',
+  };
+
+  static const Set<String> _videoExtensions = {
+    'mp4',
+    'webm',
+    'mov',
+    'mkv',
+    'm4v',
+  };
+
+  static String? _extractExtension(String input) {
+    final clean = input.split('?').first.split('#').first.trim();
+    if (!clean.contains('.')) return null;
+    final lastSegment = clean.split('/').last;
+    if (!lastSegment.contains('.')) return null;
+    final ext = lastSegment.split('.').last.trim().toLowerCase();
+    if (ext.isEmpty || ext.length > 5) return null;
+    return ext;
+  }
+
+  /// Resolves the output container extension without forcing `.mp4` on images or GIFs.
+  static String resolveMediaContainer({
+    required ResolvedMedia media,
+    required StreamOption? activeStream,
+    required bool isAudio,
+    required String defaultAudioType,
+    required String downloadUrl,
+  }) {
+    final streamExt = activeStream?.container.trim().toLowerCase() ?? '';
+    if (streamExt.isNotEmpty) {
+      return streamExt;
+    }
+
+    if (media.isImageLike) {
+      final fileExt = _extractExtension(media.filename);
+      if (fileExt != null && _imageExtensions.contains(fileExt)) {
+        return fileExt;
+      }
+      final urlPath = Uri.tryParse(downloadUrl)?.path ?? downloadUrl;
+      final urlExt = _extractExtension(urlPath);
+      if (urlExt != null && _imageExtensions.contains(urlExt)) {
+        return urlExt;
+      }
+      return media.kind == MediaKind.gif ? 'gif' : 'jpg';
+    }
+
+    if (isAudio) {
+      final fallbackAudio = defaultAudioType.trim().toLowerCase();
+      return fallbackAudio.isNotEmpty ? fallbackAudio : 'mp3';
+    }
+
+    final fileExt = _extractExtension(media.filename);
+    if (fileExt != null && _videoExtensions.contains(fileExt)) {
+      return fileExt;
+    }
+    final urlPath = Uri.tryParse(downloadUrl)?.path ?? downloadUrl;
+    final urlExt = _extractExtension(urlPath);
+    if (urlExt != null && _videoExtensions.contains(urlExt)) {
+      return urlExt;
+    }
+    return 'mp4';
+  }
+
+  /// Infers an image container extension from an HTTP `Content-Type` header.
+  static String? imageExtensionFromContentType(String? contentType) {
+    final ct = (contentType ?? '').split(';').first.trim().toLowerCase();
+    switch (ct) {
+      case 'image/jpeg':
+      case 'image/jpg':
+        return 'jpg';
+      case 'image/png':
+        return 'png';
+      case 'image/gif':
+        return 'gif';
+      case 'image/webp':
+        return 'webp';
+      default:
+        return null;
+    }
+  }
+
+  Future<bool> _saveToGallerySafe(
+    String path, {
+    required bool isImage,
+  }) async {
+    try {
+      final result = await (isImage
+              ? GallerySaver.saveImage(path, albumName: 'ToolMate')
+              : GallerySaver.saveVideo(path, albumName: 'ToolMate'))
+          .timeout(const Duration(seconds: 6));
+      if (result == true) return true;
+    } catch (e) {
+      Get.log('Gallery save warning ($path): $e');
+    }
+    // Keep completed media in app storage even if platform gallery scanning times out or declines a format.
+    return File(path).exists();
+  }
+
   Future<VideoModel?> downloadVideo({
     StreamOption? customStream,
     bool openOnComplete = false,
@@ -528,10 +648,17 @@ class VideoDownloaderController extends GetxController {
 
     final activeStream = customStream ?? selectedStream.value;
     final downloadUrl = activeStream?.url ?? media.downloadUrl;
-    final isAudio = activeStream?.isAudioOnly ??
-        (selectedFormat.value == 'audio' || media.isAudio);
-    final container =
-        activeStream?.container ?? (isAudio ? defaultAudioType.value : 'mp4');
+    final isImage = media.isImageLike;
+    final isAudio = !isImage &&
+        (activeStream?.isAudioOnly ??
+            (selectedFormat.value == 'audio' || media.isAudio));
+    final container = resolveMediaContainer(
+      media: media,
+      activeStream: activeStream,
+      isAudio: isAudio,
+      defaultAudioType: defaultAudioType.value,
+      downloadUrl: downloadUrl,
+    );
 
     isDownloading.value = true;
     downloadProgress.value = 0.0;
@@ -554,18 +681,20 @@ class VideoDownloaderController extends GetxController {
           .replaceAll(RegExp(r'[^\w.\-]'), '_')
           .replaceAll(RegExp(r'_+'), '_');
       final stamp = DateTime.now().millisecondsSinceEpoch;
-      final baseName =
+      final rawBase =
           safeName.contains('.') ? safeName.split('.').first : safeName;
+      final baseName = rawBase.isEmpty ? 'media' : rawBase;
       final fileName = '${baseName}_$stamp.$container';
-      savePath = '${mediaDir.path}/$fileName';
+      var finalPath = '${mediaDir.path}/$fileName';
+      savePath = finalPath;
 
       var lastTick = DateTime.now();
       var lastBytes = 0;
 
       final dlDio = dio.Dio();
-      await dlDio.download(
+      final response = await dlDio.download(
         downloadUrl,
-        savePath,
+        finalPath,
         cancelToken: cancelToken,
         onReceiveProgress: (received, total) {
           downloadReceivedBytes.value = received;
@@ -584,7 +713,7 @@ class VideoDownloaderController extends GetxController {
           }
           downloadStatusText.value = isAudio
               ? 'Downloading audio track...'
-              : 'Downloading ${activeStream?.qualityLabel ?? "media"}...';
+              : 'Downloading ${activeStream?.qualityLabel ?? (isImage ? "image" : "media")}...';
         },
         options: dio.Options(
           headers: {
@@ -598,21 +727,35 @@ class VideoDownloaderController extends GetxController {
         ),
       );
 
+      if (isImage) {
+        final ctExt = imageExtensionFromContentType(
+          response.headers.value(dio.Headers.contentTypeHeader),
+        );
+        if (ctExt != null) {
+          final currentExt = _extractExtension(finalPath);
+          final sameJpeg = currentExt == 'jpeg' && ctExt == 'jpg';
+          if (!sameJpeg && currentExt != ctExt) {
+            final renamedPath = '${mediaDir.path}/${baseName}_$stamp.$ctExt';
+            try {
+              final renamed = await File(finalPath).rename(renamedPath);
+              finalPath = renamed.path;
+              savePath = finalPath;
+            } catch (_) {}
+          }
+        }
+      }
+
       downloadProgress.value = 1.0;
       downloadStatusText.value = 'Saving to device...';
 
-      bool? saved;
-      if (!saveToGallery.value) {
+      bool saved;
+      if (!saveToGallery.value || isAudio) {
         saved = true;
-      } else if (media.kind == MediaKind.image || media.kind == MediaKind.gif) {
-        saved = await GallerySaver.saveImage(savePath, albumName: 'ToolMate');
-      } else if (!isAudio) {
-        saved = await GallerySaver.saveVideo(savePath, albumName: 'ToolMate');
       } else {
-        saved = true;
+        saved = await _saveToGallerySafe(finalPath, isImage: isImage);
       }
 
-      if (saved == true) {
+      if (saved) {
         final mediaTypeString = isAudio ? 'audio' : media.kind.name;
         final completed = VideoModel(
           url: media.sourceUrl,
@@ -620,7 +763,7 @@ class VideoDownloaderController extends GetxController {
               ? '${media.title} [${activeStream.qualityLabel}]'
               : media.title,
           thumbnailUrl: media.thumbnailUrl,
-          savePath: savePath,
+          savePath: finalPath,
           downloadDate: DateTime.now(),
           mediaType: mediaTypeString,
           platform: media.platform,

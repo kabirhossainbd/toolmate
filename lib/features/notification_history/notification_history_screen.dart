@@ -9,6 +9,7 @@ import '../../core/app_icon_resolver.dart';
 import '../../core/app_ui.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/style.dart';
+import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/smooth_scroll.dart';
 import '../../routes/app_routes.dart';
 import 'notification_history_controller.dart';
@@ -21,26 +22,15 @@ Future<bool> _confirmDeleteNotification(
   BuildContext context, {
   required String title,
   required String message,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 17)),
-      content: Text(message, style: const TextStyle(fontSize: 13.5, height: 1.35)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+}) {
+  return AppConfirmDialog.show(
+    context,
+    title: title,
+    message: message,
+    icon: Icons.notifications_off_rounded,
+    confirmLabel: 'Delete',
+    isDestructive: true,
   );
-  return result == true;
 }
 
 Widget _swipeDeleteBackground() {

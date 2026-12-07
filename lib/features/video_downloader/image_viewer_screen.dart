@@ -1,12 +1,27 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:gallery_saver_plus/gallery_saver.dart';
 import 'package:get/get.dart';
+import 'package:share_plus/share_plus.dart';
 import 'video_model.dart';
 
 class ImageViewerScreen extends StatelessWidget {
   final VideoModel media;
 
   const ImageViewerScreen({super.key, required this.media});
+
+  Future<void> _saveToGallery(File file) async {
+    try {
+      final saved = await GallerySaver.saveImage(file.path, albumName: 'ToolMate')
+          .timeout(const Duration(seconds: 6));
+      Get.snackbar(
+        saved == true ? 'Saved' : 'Info',
+        saved == true ? 'Saved image to Gallery' : 'Image is already saved locally',
+      );
+    } catch (_) {
+      Get.snackbar('Info', 'Could not export image to Gallery');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +43,22 @@ class ImageViewerScreen extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          if (exists) ...[
+            IconButton(
+              tooltip: 'Download to Gallery',
+              icon: const Icon(Icons.download_rounded, color: Colors.white),
+              onPressed: () => _saveToGallery(file),
+            ),
+            IconButton(
+              tooltip: 'Share',
+              icon: const Icon(Icons.share_rounded, color: Colors.white),
+              onPressed: () => SharePlus.instance.share(
+                ShareParams(files: [XFile(file.path)], text: media.title),
+              ),
+            ),
+          ],
+        ],
       ),
       body: Center(
         child: exists

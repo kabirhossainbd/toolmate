@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/app_ui.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/style.dart';
+import '../../core/widgets/app_motion.dart';
 import '../../routes/app_routes.dart';
 import '../video_downloader/video_downloader_controller.dart';
 import 'user_profile_controller.dart';
@@ -276,25 +277,37 @@ class UserProfileScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Get.dialog(
-      AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E2E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            const Icon(Icons.person_rounded, color: AppUi.brandDeep),
-            const SizedBox(width: 8),
-            Text(
-              'Edit Profile',
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
+      AppAnimatedDialogShell(
+        accentColor: AppUi.brandDeep,
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    gradient: AppUi.accentGradient(AppUi.brandDeep),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Edit Profile',
+                  style: openSansBold.copyWith(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 18,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: nameTextController,
               style: TextStyle(color: isDark ? Colors.white : Colors.black87),
@@ -329,28 +342,33 @@ class UserProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Get.back(),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () async {
+                      await controller.updateName(nameTextController.text);
+                      await controller.updateBio(bioTextController.text);
+                      Get.back();
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppUi.brandDeep,
+                    ),
+                    child: const Text('Save Profile'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('Cancel', style: TextStyle(color: Colors.grey[500])),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await controller.updateName(nameTextController.text);
-              await controller.updateBio(bioTextController.text);
-              Get.back();
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: AppUi.brandDeep,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('Save Profile'),
-          ),
-        ],
       ),
     );
   }

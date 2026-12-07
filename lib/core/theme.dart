@@ -83,6 +83,42 @@ class AppTheme {
           borderRadius: BorderRadius.circular(20),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppUi.radiusLg),
+        ),
+        titleTextStyle: openSansBold.copyWith(
+          fontSize: 18,
+          color: scheme.onSurface,
+        ),
+        contentTextStyle: openSansRegular.copyWith(
+          fontSize: 13.5,
+          color: scheme.onSurface.withValues(alpha: 0.72),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: openSansBold.copyWith(fontSize: 13.5),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          side: BorderSide(color: scheme.outline.withValues(alpha: 0.25)),
+          textStyle: openSansSemiBold.copyWith(fontSize: 13.5),
+        ),
+      ),
     );
   }
 
@@ -148,6 +184,42 @@ class AppTheme {
           borderSide: BorderSide.none,
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xFF161B24),
+        elevation: 10,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppUi.radiusLg),
+        ),
+        titleTextStyle: openSansBold.copyWith(
+          fontSize: 18,
+          color: Colors.white,
+        ),
+        contentTextStyle: openSansRegular.copyWith(
+          fontSize: 13.5,
+          color: Colors.white.withValues(alpha: 0.76),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: openSansBold.copyWith(fontSize: 13.5),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+          textStyle: openSansSemiBold.copyWith(fontSize: 13.5),
+        ),
       ),
     );
   }

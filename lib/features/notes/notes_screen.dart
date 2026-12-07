@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/style.dart';
+import '../../core/widgets/app_motion.dart';
 import 'notes_controller.dart';
 import 'notes_model.dart';
 
@@ -61,7 +62,13 @@ class NotesScreen extends GetView<NotesController> {
           Expanded(
             child: Obx(() {
               if (!controller.isReady.value) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(
+                  child: AppOrbitalLoader(
+                    color: AppUi.brandTeal,
+                    icon: Icons.sticky_note_2_rounded,
+                    label: 'Loading notes...',
+                  ),
+                );
               }
               final items = controller.filtered;
               if (items.isEmpty) {
@@ -95,25 +102,15 @@ class NotesScreen extends GetView<NotesController> {
   }
 
   Future<void> _confirmDelete(BuildContext context, NotesModel note) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete note?'),
-        content: Text('“${note.title}” will be removed permanently.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Delete note?',
+      message: '“${note.title}” will be removed permanently.',
+      icon: Icons.delete_outline_rounded,
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (ok == true) await controller.deleteNote(note.id);
+    if (ok) await controller.deleteNote(note.id);
   }
 
   Future<void> _openEditor(BuildContext context, {NotesModel? note}) async {

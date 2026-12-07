@@ -48,11 +48,16 @@ class _MyAppState extends State<MyApp> {
       Get.find<AppSettingsController>().reloadFromBox();
     }
     if (Get.isRegistered<VideoDownloaderController>()) {
-      Get.find<VideoDownloaderController>().reloadPreferences();
+      final dl = Get.find<VideoDownloaderController>();
+      dl.reloadPreferences();
+      dl.loadHistoryOnBoot();
     }
-    if (!Get.isRegistered<NotificationHistoryController>()) {
-      Get.put(NotificationHistoryController(), permanent: true);
-    }
+    // Defer notification history indexing slightly so initial Home frames stay snappy.
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
+      if (!Get.isRegistered<NotificationHistoryController>()) {
+        Get.put(NotificationHistoryController(), permanent: true);
+      }
+    });
   }
 
   @override

@@ -22,9 +22,74 @@ class DownloaderMusicTab extends StatefulWidget {
 }
 
 class _DownloaderMusicTabState extends State<DownloaderMusicTab> {
+  static const _filters = ['All', 'MP3', 'M4A', 'Recent'];
+
   String _selectedChip = 'All';
+  late final PageController _pageController;
+  late final ScrollController _chipScrollController;
+  late final List<GlobalKey> _chipKeys;
+  int _navigationEpoch = 0;
+  bool _isProgrammaticPageChange = false;
 
   VideoDownloaderController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: 0);
+    _chipScrollController = ScrollController();
+    _chipKeys = List<GlobalKey>.generate(_filters.length, (_) => GlobalKey());
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _chipScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollChipIntoView(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_chipScrollController.hasClients &&
+          _chipScrollController.position.maxScrollExtent <= 0) {
+        return;
+      }
+      final ctx = _chipKeys[index].currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: 0.5,
+      );
+    });
+  }
+
+  Future<void> _onChipTap(int index) async {
+    setState(() => _selectedChip = _filters[index]);
+    _scrollChipIntoView(index);
+    if (!_pageController.hasClients) return;
+    final page = _pageController.page ?? index.toDouble();
+
+    final epoch = ++_navigationEpoch;
+    _isProgrammaticPageChange = true;
+    try {
+      final rounded = page.round();
+      if ((index - rounded).abs() > 1) {
+        _pageController.jumpToPage(index > rounded ? index - 1 : index + 1);
+      }
+      await _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      if (epoch == _navigationEpoch) {
+        _isProgrammaticPageChange = false;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +101,7 @@ class _DownloaderMusicTabState extends State<DownloaderMusicTab> {
         _buildHeader(context, isDark),
         const SizedBox(height: 12),
 
-        // ── Animated Filter Chips (All, MP3, M4A, Recent) ──────────────────
+        // ── Auto-Scrolling Animated Filter Chips (All, MP3, M4A, Recent) ───
         _buildFilterChips(context, isDark),
         const SizedBox(height: 12),
 
@@ -44,64 +109,105 @@ class _DownloaderMusicTabState extends State<DownloaderMusicTab> {
         _buildSearchBar(context, isDark),
         const SizedBox(height: 12),
 
-        // ── Audio Tracks List ───────────────────────────────────────────────
+        // ── Swipeable Audio Tracks Pages ────────────────────────────────────
         Expanded(
-          child: Obx(() {
-            final query = controller.musicSearchQuery.value.toLowerCase().trim();
-            final audioList = controller.downloadHistory.where((v) {
-              final isAudio = v.mediaType == 'audio' ||
-                  v.savePath.endsWith('.m4a') ||
-                  v.savePath.endsWith('.mp3');
-              if (!isAudio) return false;
-              if (_selectedChip == 'MP3' && !v.savePath.endsWith('.mp3')) {
-                return false;
-              }
-              if (_selectedChip == 'M4A' && !v.savePath.endsWith('.m4a')) {
-                return false;
-              }
-              if (_selectedChip == 'Recent') {
-                final cutoff = DateTime.now().subtract(const Duration(days: 7));
-                if (v.downloadDate.isBefore(cutoff)) return false;
-              }
-              if (query.isNotEmpty) {
-                return v.title.toLowerCase().contains(query);
-              }
-              return true;
-            }).toList();
+          child: PageView.builder(
+            controller: _pageController,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _filters.length,
+            onPageChanged: (index) {
+              if (_isProgrammaticPageChange) return;
+              setState(() => _selectedChip = _filters[index]);
+              _scrollChipIntoView(index);
+            },
+            itemBuilder: (context, pageIndex) {
+              final chip = _filters[pageIndex];
+              return _KeepAliveMusicPage(
+                child: RepaintBoundary(
+                  child: Obx(() {
+                    final query =
+                        controller.musicSearchQuery.value.toLowerCase().trim();
+                    final audioList = controller.downloadHistory.where((v) {
+                      final isAudio = v.mediaType == 'audio' ||
+                          v.savePath.endsWith('.m4a') ||
+                          v.savePath.endsWith('.mp3') ||
+                          v.savePath.endsWith('.opus') ||
+                          v.savePath.endsWith('.wav');
+                      if (!isAudio) return false;
+                      if (chip == 'MP3' && !v.savePath.endsWith('.mp3')) {
+                        return false;
+                      }
+                      if (chip == 'M4A' && !v.savePath.endsWith('.m4a')) {
+                        return false;
+                      }
+                      if (chip == 'Recent') {
+                        final cutoff =
+                            DateTime.now().subtract(const Duration(days: 7));
+                        if (v.downloadDate.isBefore(cutoff)) return false;
+                      }
+                      if (query.isNotEmpty) {
+                        return v.title.toLowerCase().contains(query);
+                      }
+                      return true;
+                    }).toList();
 
-            if (audioList.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.library_music_rounded,
-                        size: 64, color: isDark ? Colors.grey.shade700 : Colors.grey.shade400),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No music files yet',
-                      style: openSansSemiBold.copyWith(
-                          color: isDark ? Colors.white70 : Colors.black87, fontSize: 15),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Downloaded MP3 & audio tracks will appear here',
-                      style: TextStyle(
-                          color: isDark ? Colors.grey.shade500 : Colors.grey.shade600, fontSize: 12),
-                    ),
-                  ],
+                    if (audioList.isEmpty) {
+                      return Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.library_music_rounded,
+                                size: 56,
+                                color: isDark
+                                    ? Colors.grey.shade700
+                                    : Colors.grey.shade400,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'No music files yet',
+                                textAlign: TextAlign.center,
+                                style: openSansSemiBold.copyWith(
+                                  color: isDark ? Colors.white70 : Colors.black87,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Downloaded MP3 & audio tracks will appear here',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.grey.shade500
+                                      : Colors.grey.shade600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: audioList.length,
+                      itemBuilder: (context, index) {
+                        final audio = audioList[index];
+                        return _buildAudioTrackTile(context, audio, isDark);
+                      },
+                    );
+                  }),
                 ),
               );
-            }
-
-            return ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: audioList.length,
-              itemBuilder: (context, index) {
-                final audio = audioList[index];
-                return _buildAudioTrackTile(context, audio, isDark);
-              },
-            );
-          }),
+            },
+          ),
         ),
 
         // ── Download More Music Action Button ───────────────────────────────
@@ -152,52 +258,59 @@ class _DownloaderMusicTabState extends State<DownloaderMusicTab> {
   }
 
   Widget _buildFilterChips(BuildContext context, bool isDark) {
-    final filters = ['All', 'MP3', 'M4A', 'Recent'];
-
     return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: 38,
+      child: SingleChildScrollView(
+        controller: _chipScrollController,
         scrollDirection: Axis.horizontal,
-        itemCount: filters.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final filter = filters[i];
-          final isSelected = _selectedChip == filter;
-          return GestureDetector(
-            onTap: () => setState(() => _selectedChip = filter),
-            child: AnimatedScale(
-              scale: isSelected ? 1.0 : 0.96,
-              duration: const Duration(milliseconds: 180),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? _kBlue
-                      : (isDark ? const Color(0xFF1A1F27) : Colors.white),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: List.generate(_filters.length, (i) {
+            final filter = _filters[i];
+            final isSelected = _selectedChip == filter;
+            return Padding(
+              key: _chipKeys[i],
+              padding: EdgeInsets.only(right: i < _filters.length - 1 ? 8 : 0),
+              child: GestureDetector(
+                onTap: () => _onChipTap(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
                     color: isSelected
                         ? _kBlue
-                        : (isDark ? Colors.white12 : Colors.grey.shade300),
+                        : (isDark ? const Color(0xFF1A1F27) : Colors.white),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected
+                          ? _kBlue
+                          : (isDark ? Colors.white12 : Colors.grey.shade300),
+                    ),
+                    boxShadow: isSelected
+                        ? AppUi.softGlow(_kBlue, opacity: 0.28)
+                        : null,
                   ),
-                ),
-                child: Text(
-                  filter,
-                  style: TextStyle(
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? Colors.white70 : Colors.black87),
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 12,
+                  child: Center(
+                    child: Text(
+                      filter,
+                      style: TextStyle(
+                        color: isSelected
+                            ? Colors.white
+                            : (isDark ? Colors.white70 : Colors.black87),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          }),
+        ),
       ),
     );
   }
@@ -371,5 +484,26 @@ class _DownloaderMusicTabState extends State<DownloaderMusicTab> {
         ),
       ),
     );
+  }
+}
+
+class _KeepAliveMusicPage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAliveMusicPage({required this.child});
+
+  @override
+  State<_KeepAliveMusicPage> createState() => _KeepAliveMusicPageState();
+}
+
+class _KeepAliveMusicPageState extends State<_KeepAliveMusicPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

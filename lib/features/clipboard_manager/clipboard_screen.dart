@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/style.dart';
+import '../../core/widgets/app_motion.dart';
 import 'clipboard_controller.dart';
 import 'clipboard_item.dart';
 
@@ -70,7 +71,13 @@ class ClipboardScreen extends GetView<ClipboardController> {
           Expanded(
             child: Obx(() {
               if (!controller.isReady.value) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(
+                  child: AppOrbitalLoader(
+                    color: AppUi.brandDeep,
+                    icon: Icons.content_paste_rounded,
+                    label: 'Loading clipboard...',
+                  ),
+                );
               }
               final list = controller.items;
               if (list.isEmpty) {
@@ -129,24 +136,15 @@ class ClipboardScreen extends GetView<ClipboardController> {
   }
 
   Future<void> _confirmClear(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Clear history?'),
-        content: const Text('All saved clipboard items will be removed.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Clear'),
-          ),
-        ],
-      ),
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Clear history?',
+      message: 'All saved clipboard items will be removed.',
+      icon: Icons.cleaning_services_rounded,
+      confirmLabel: 'Clear',
+      isDestructive: true,
     );
-    if (ok == true) await controller.clearAll();
+    if (ok) await controller.clearAll();
   }
 }
 

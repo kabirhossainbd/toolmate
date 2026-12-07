@@ -69,17 +69,18 @@ class HiveBootstrap {
   }
 
   static Future<void> _openAll() async {
-    // Small boxes first so settings/theme work even if notifications is huge.
-    await _open(AppConstants.boxAppSettings);
-    await _openTyped<UserProfileModel>(AppConstants.boxUserProfile);
-    await _open(AppConstants.boxNotes);
-    await _open(AppConstants.boxClipboard);
-    await _openTyped<VideoModel>(AppConstants.boxVideoHistory);
-    try {
-      await _openTyped<NotificationModel>(AppConstants.boxNotifications);
-    } catch (e) {
-      debugPrint('notifications box skipped: $e');
-    }
+    // Open lightweight settings & profile first, then remaining boxes in parallel.
+    await Future.wait([
+      _open(AppConstants.boxAppSettings),
+      _openTyped<UserProfileModel>(AppConstants.boxUserProfile),
+    ]);
+    await Future.wait([
+      _open(AppConstants.boxNotes),
+      _open(AppConstants.boxClipboard),
+      _openTyped<VideoModel>(AppConstants.boxVideoHistory),
+      _openTyped<NotificationModel>(AppConstants.boxNotifications)
+          .catchError((e) => debugPrint('notifications box skipped: $e')),
+    ]);
   }
 
   static void _registerAdapters() {

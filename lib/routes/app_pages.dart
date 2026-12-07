@@ -3,13 +3,21 @@ import 'package:get/get.dart';
 
 import '../features/clipboard_manager/clipboard_controller.dart';
 import '../features/clipboard_manager/clipboard_screen.dart';
+import '../features/file_vault/vault_controller.dart';
+import '../features/file_vault/vault_screen.dart';
 import '../features/home/home_controller.dart';
 import '../features/home/home_screen.dart';
+import '../features/image_tools/image_tools_controller.dart';
+import '../features/image_tools/image_tools_screen.dart';
 import '../features/notes/notes_controller.dart';
 import '../features/notes/notes_screen.dart';
 import '../features/notification_history/notification_history_controller.dart';
 import '../features/notification_history/notification_history_screen.dart';
 import '../features/notification_history/notification_settings_screen.dart';
+import '../features/pdf_tools/pdf_tools_controller.dart';
+import '../features/pdf_tools/pdf_tools_screen.dart';
+import '../features/qr_scanner/qr_scanner_controller.dart';
+import '../features/qr_scanner/qr_scanner_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/storage_analyzer/duplicate_files_screen.dart';
 import '../features/storage_analyzer/duplicate_images_screen.dart';
@@ -23,6 +31,8 @@ import '../features/user_profile/user_profile_controller.dart';
 import '../features/user_profile/user_profile_screen.dart';
 import '../features/video_downloader/video_downloader_controller.dart';
 import '../features/video_downloader/video_downloader_screen.dart';
+import '../features/video_frame_studio/video_frame_studio_controller.dart';
+import '../features/video_frame_studio/video_frame_studio_screen.dart';
 import 'app_routes.dart';
 
 /// Only routes for shipped, fully working features.
@@ -84,19 +94,9 @@ class AppPages {
     _page(
       name: Routes.home,
       page: () => const HomeScreen(),
-      bind: () {
-        _ensureHomeController();
-        // After home paints — never block splash/home on Hive/NLS.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          try {
-            _ensureNotificationController();
-          } catch (e) {
-            debugPrint('NotificationHistoryController skipped: $e');
-          }
-        });
-      },
+      bind: _ensureHomeController,
       transition: Transition.fadeIn,
-      transitionDuration: const Duration(milliseconds: 450),
+      transitionDuration: const Duration(milliseconds: 280),
     ),
     _page(
       name: Routes.storageAnalyzer,
@@ -186,6 +186,41 @@ class AppPages {
       page: () => const ClipboardScreen(),
       bind: () {
         Get.put(ClipboardController());
+      },
+    ),
+    _page(
+      name: Routes.qrScanner,
+      page: () => const QrScannerScreen(),
+      bind: () {
+        Get.put(QrScannerController());
+      },
+    ),
+    _page(
+      name: Routes.imageTools,
+      page: () => const ImageToolsScreen(),
+      bind: () {
+        Get.put(ImageToolsController());
+      },
+    ),
+    _page(
+      name: Routes.pdfTools,
+      page: () => const PdfToolsScreen(),
+      bind: () {
+        Get.put(PdfToolsController());
+      },
+    ),
+    _page(
+      name: Routes.videoFrameStudio,
+      page: () => const VideoFrameStudioScreen(),
+      bind: () {
+        Get.put(VideoFrameStudioController());
+      },
+    ),
+    _page(
+      name: Routes.fileVault,
+      page: () => const VaultScreen(),
+      bind: () {
+        Get.put(VaultController());
       },
     ),
     _page(

@@ -6,7 +6,6 @@ import '../../core/app_ui.dart';
 import '../../core/style.dart';
 import '../../core/widgets/liquid_nav_bar.dart';
 import '../../core/widgets/smooth_tab_body.dart';
-import '../../routes/app_routes.dart';
 import 'tabs/downloader_downloads_tab.dart';
 import 'tabs/downloader_home_tab.dart';
 import 'tabs/downloader_music_tab.dart';
@@ -89,13 +88,6 @@ class VideoDownloaderScreen extends GetView<VideoDownloaderController> {
         ],
       ),
       centerTitle: false,
-      actions: [
-        IconButton(
-          icon: Icon(Icons.settings_outlined, color: iconColor),
-          tooltip: 'Toolmate Settings',
-          onPressed: () => Get.toNamed(Routes.userProfile),
-        ),
-      ],
     );
   }
 

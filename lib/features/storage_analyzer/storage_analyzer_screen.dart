@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/style.dart';
+import '../../core/widgets/app_motion.dart';
 import '../../routes/app_routes.dart';
 import 'storage_analyzer_controller.dart';
 
@@ -51,25 +52,11 @@ class _StorageAnalyzerScreenState extends State<StorageAnalyzerScreen> {
         child: Obx(() {
           if (controller.isLoading.value) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Analyzing Storage...',
-                    style: openSansMedium.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
+              child: AppOrbitalLoader(
+                size: 62,
+                color: Theme.of(context).colorScheme.primary,
+                icon: Icons.donut_large_rounded,
+                label: 'Analyzing Storage...',
               ),
             );
           }
@@ -156,33 +143,14 @@ class _StorageAnalyzerScreenState extends State<StorageAnalyzerScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  height: 160,
-                  width: 160,
-                  child: CircularProgressIndicator(
-                    value: usedPercent.clamp(0.0, 1.0),
-                    strokeWidth: 14,
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                    color: Colors.white,
-                    strokeCap: StrokeCap.round,
-                  ),
-                ),
-                Column(
-                  children: [
-                    Text(
-                      '${(usedPercent * 100).toStringAsFixed(1)}%',
-                      style: openSansExtraBold.copyWith(fontSize: 32, color: Colors.white),
-                    ),
-                    Text('Used', style: openSansRegular.copyWith(color: Colors.white70)),
-                  ],
-                ),
-              ],
+            const SizedBox(height: 22),
+            AppLiquidCircularProgress(
+              progress: usedPercent.clamp(0.0, 1.0),
+              size: 162,
+              color: Colors.white,
+              subtitle: 'Used',
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -270,80 +238,27 @@ class _StorageAnalyzerScreenState extends State<StorageAnalyzerScreen> {
     );
   }
 
-  void _confirmCleanCache() {
-    Get.bottomSheet(
-      SafeArea(
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Get.theme.scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Icon(Icons.cleaning_services_rounded, size: 64, color: Colors.orange),
-              const SizedBox(height: 16),
-              const Text('Clean Cache', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(
-                'Are you sure you want to delete temporary files? This will free up approximately ${controller.cacheSize.value.toStringAsFixed(2)} MB.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 32),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Get.back(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        controller.cleanCache();
-                        Get.back();
-                        Get.snackbar(
-                          'Cache Cleaned',
-                          'System cache cleared successfully!',
-                          snackPosition: SnackPosition.BOTTOM,
-                          backgroundColor: Colors.green,
-                          colorText: Colors.white,
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                      ),
-                      child: const Text('Clean Now'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _confirmCleanCache() async {
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Clean Cache',
+      message:
+          'Are you sure you want to delete temporary files? This will free up approximately ${controller.cacheSize.value.toStringAsFixed(2)} MB.',
+      icon: Icons.cleaning_services_rounded,
+      accentColor: AppUi.brandOrange,
+      confirmLabel: 'Clean Now',
+      cancelLabel: 'Cancel',
     );
+    if (ok) {
+      controller.cleanCache();
+      Get.snackbar(
+        'Cache Cleaned',
+        'System cache cleared successfully!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppUi.brandEmerald,
+        colorText: Colors.white,
+      );
+    }
   }
 
   Widget _buildToolsList(BuildContext context) {
@@ -406,37 +321,40 @@ class _StorageAnalyzerScreenState extends State<StorageAnalyzerScreen> {
     required Widget subtitle,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        leading: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(15),
+    return AppScaleTap(
+      onTap: onTap,
+      child: Material(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          leading: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: FaIcon(icon, color: color, size: 20),
           ),
-          child: FaIcon(icon, color: color, size: 20),
-        ),
-        title: Text(title, style: openSansSemiBold.copyWith(fontSize: 15)),
-        subtitle: DefaultTextStyle(
-          style: openSansRegular.copyWith(
-            fontSize: 12.5,
-            color: Theme.of(context)
-                .colorScheme
-                .onSurface
-                .withValues(alpha: 0.55),
+          title: Text(title, style: openSansSemiBold.copyWith(fontSize: 15)),
+          subtitle: DefaultTextStyle(
+            style: openSansRegular.copyWith(
+              fontSize: 12.5,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.55),
+            ),
+            child: subtitle,
           ),
-          child: subtitle,
+          trailing: Icon(
+            Icons.chevron_right_rounded,
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35),
+          ),
+          onTap: onTap,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
-        trailing: Icon(
-          Icons.chevron_right_rounded,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35),
-        ),
-        onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }

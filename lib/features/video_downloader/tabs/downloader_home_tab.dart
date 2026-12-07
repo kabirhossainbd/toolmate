@@ -3,7 +3,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import '../../../core/app_ui.dart';
 import '../../../core/style.dart';
-import '../../../routes/app_routes.dart';
 import '../social_media_service.dart';
 import '../video_downloader_controller.dart';
 import '../widgets/downloader_motion_widgets.dart';
@@ -45,11 +44,10 @@ class DownloaderHomeTab extends StatelessWidget {
           // ── Custom Fetching Loader or Resolved Media Preview Card ─────────
           _buildPreviewOrLoaderSection(context, isDark),
 
-          // ── Select Format Card (Video MP4 / Audio MP3) ───────────────────
+          // ── Select Format Card (Video/Audio or Image) ────────────────────
           _buildFormatSelector(context, isDark),
-          const SizedBox(height: 14),
 
-          // ── Select Resolution / Quality List ──────────────────────────────
+          // ── Select Resolution / Quality List (hidden for images) ──────────
           _buildResolutionSelector(context, isDark),
           const SizedBox(height: 18),
 
@@ -121,11 +119,6 @@ class DownloaderHomeTab extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-          IconButton(
-            tooltip: 'Download Settings',
-            icon: Icon(Icons.settings_outlined, color: titleColor),
-            onPressed: () => Get.toNamed(Routes.userProfile),
           ),
         ],
       ),
@@ -494,9 +487,23 @@ class DownloaderHomeTab extends StatelessWidget {
         );
       }
 
-      final activeQuality = isAudio
-          ? '${controller.defaultAudioType.value.toUpperCase()} • ${controller.defaultAudioQuality.value}'
-          : (selectedStream?.qualityLabel ?? controller.defaultQuality.value);
+      final isImage = media.isImageLike;
+      final imageExt = isImage
+          ? VideoDownloaderController.resolveMediaContainer(
+              media: media,
+              activeStream: selectedStream,
+              isAudio: false,
+              defaultAudioType: controller.defaultAudioType.value,
+              downloadUrl: selectedStream?.url ?? media.downloadUrl,
+            ).toUpperCase()
+          : '';
+      final activeQuality = isImage
+          ? (media.kind == MediaKind.gif
+              ? 'Animated GIF • $imageExt'
+              : 'Original Image • $imageExt')
+          : (isAudio
+              ? '${controller.defaultAudioType.value.toUpperCase()} • ${controller.defaultAudioQuality.value}'
+              : (selectedStream?.qualityLabel ?? controller.defaultQuality.value));
       final sizeBadge = selectedStream?.formattedSize ?? '';
 
       return Container(
@@ -774,76 +781,7 @@ class DownloaderHomeTab extends StatelessWidget {
     final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
     final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
     final titleColor = isDark ? Colors.white : Colors.black87;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Select Format',
-            style: openSansBold.copyWith(color: titleColor, fontSize: 14),
-          ),
-          const SizedBox(height: 12),
-          Obx(() {
-            final isVideo = controller.selectedFormat.value == 'video';
-            final audioBadge = controller.defaultAudioType.value.toUpperCase();
-            return Row(
-              children: [
-                Expanded(
-                  child: _AnimatedFormatCard(
-                    title: 'Video',
-                    badge: 'MP4',
-                    icon: Icons.play_arrow_rounded,
-                    isSelected: isVideo,
-                    isDark: isDark,
-                    onTap: () => controller.selectFormat('video'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _AnimatedFormatCard(
-                    title: 'Audio',
-                    badge: audioBadge,
-                    icon: Icons.audiotrack_rounded,
-                    isSelected: !isVideo,
-                    isDark: isDark,
-                    onTap: () => controller.selectFormat('audio'),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildResolutionSelector(BuildContext context, bool isDark) {
-    final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
-    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
-    final titleColor = isDark ? Colors.white : Colors.black87;
-
-    const defaultVideoResolutions = ['1080p HD', '720p', '480p', '360p'];
-    const defaultAudioQualities = [
-      (key: '320kbps', label: '320kbps (High Quality)'),
-      (key: '192kbps', label: '192kbps (Standard)'),
-      (key: '128kbps', label: '128kbps (Compact)'),
-    ];
+    final subColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -862,46 +800,181 @@ class DownloaderHomeTab extends StatelessWidget {
               ],
       ),
       child: Obx(() {
-        final isAudioMode = controller.selectedFormat.value == 'audio';
-        final selected = controller.selectedStream.value;
         final media = controller.selectedMedia.value;
-        final streams = media?.streams ?? [];
-        final matchingStreams = isAudioMode
-            ? streams.where((s) => s.isAudioOnly).toList()
-            : streams.where((s) => !s.isAudioOnly).toList();
-
-        final displayItems = matchingStreams.isNotEmpty
-            ? matchingStreams
-                .map((s) => (
-                      key: s.qualityLabel,
-                      label: s.qualityLabel,
-                      sizeText: s.formattedSize,
-                      stream: s as StreamOption?,
-                    ))
-                .toList()
-            : (isAudioMode
-                ? defaultAudioQualities
-                    .map((q) => (
-                          key: q.key,
-                          label: q.label,
-                          sizeText: '',
-                          stream: null,
-                        ))
-                    .toList()
-                : defaultVideoResolutions
-                    .map((q) => (
-                          key: q.split(' ').first,
-                          label: q,
-                          sizeText: '',
-                          stream: null,
-                        ))
-                    .toList());
-
-        final defaultQualityTag = controller.defaultQuality.value;
-        final defaultAudioQualityTag = controller.defaultAudioQuality.value;
-        final selectedAudioType = controller.defaultAudioType.value;
+        final isImage = media?.isImageLike ?? false;
+        final isVideo = controller.selectedFormat.value == 'video';
+        final audioBadge = controller.defaultAudioType.value.toUpperCase();
+        final imageExt = isImage
+            ? VideoDownloaderController.resolveMediaContainer(
+                media: media!,
+                activeStream: controller.selectedStream.value,
+                isAudio: false,
+                defaultAudioType: controller.defaultAudioType.value,
+                downloadUrl: media.downloadUrl,
+              ).toUpperCase()
+            : '';
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Align(
+                key: ValueKey('format_title_$isImage'),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  isImage ? 'Selected Format' : 'Select Format',
+                  style: openSansBold.copyWith(color: titleColor, fontSize: 14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: isImage
+                  ? Column(
+                      key: const ValueKey('image_format_only'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: _AnimatedFormatCard(
+                            title: media!.kind == MediaKind.gif
+                                ? 'Animated GIF'
+                                : 'Image',
+                            badge: imageExt,
+                            icon: media.kind == MediaKind.gif
+                                ? Icons.gif_box_rounded
+                                : Icons.image_rounded,
+                            isSelected: true,
+                            isDark: isDark,
+                            onTap: () {},
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Images save in original quality — video and audio formats are not used.',
+                          style: openSansRegular.copyWith(
+                            color: subColor,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      key: const ValueKey('video_audio_formats'),
+                      children: [
+                        Expanded(
+                          child: _AnimatedFormatCard(
+                            title: 'Video',
+                            badge: 'MP4',
+                            icon: Icons.play_arrow_rounded,
+                            isSelected: isVideo,
+                            isDark: isDark,
+                            onTap: () => controller.selectFormat('video'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _AnimatedFormatCard(
+                            title: 'Audio',
+                            badge: audioBadge,
+                            icon: Icons.audiotrack_rounded,
+                            isSelected: !isVideo,
+                            isDark: isDark,
+                            onTap: () => controller.selectFormat('audio'),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _buildResolutionSelector(BuildContext context, bool isDark) {
+    final cardBg = isDark ? const Color(0xFF161B24) : Colors.white;
+    final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+
+    const defaultVideoResolutions = ['1080p HD', '720p', '480p', '360p'];
+    const defaultAudioQualities = [
+      (key: '320kbps', label: '320kbps (High Quality)'),
+      (key: '192kbps', label: '192kbps (Standard)'),
+      (key: '128kbps', label: '128kbps (Compact)'),
+    ];
+
+    return Obx(() {
+      final media = controller.selectedMedia.value;
+      if (media != null && media.isImageLike) {
+        return const AnimatedSize(
+          duration: Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: SizedBox(width: double.infinity, height: 0),
+        );
+      }
+
+      final isAudioMode = controller.selectedFormat.value == 'audio';
+      final selected = controller.selectedStream.value;
+      final streams = media?.streams ?? [];
+      final matchingStreams = isAudioMode
+          ? streams.where((s) => s.isAudioOnly).toList()
+          : streams.where((s) => !s.isAudioOnly).toList();
+
+      final displayItems = matchingStreams.isNotEmpty
+          ? matchingStreams
+              .map((s) => (
+                    key: s.qualityLabel,
+                    label: s.qualityLabel,
+                    sizeText: s.formattedSize,
+                    stream: s as StreamOption?,
+                  ))
+              .toList()
+          : (isAudioMode
+              ? defaultAudioQualities
+                  .map((q) => (
+                        key: q.key,
+                        label: q.label,
+                        sizeText: '',
+                        stream: null,
+                      ))
+                  .toList()
+              : defaultVideoResolutions
+                  .map((q) => (
+                        key: q.split(' ').first,
+                        label: q,
+                        sizeText: '',
+                        stream: null,
+                      ))
+                  .toList());
+
+      final defaultQualityTag = controller.defaultQuality.value;
+      final defaultAudioQualityTag = controller.defaultAudioQuality.value;
+      final selectedAudioType = controller.defaultAudioType.value;
+
+      return AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AnimatedSwitcher(
@@ -1060,9 +1133,10 @@ class DownloaderHomeTab extends StatelessWidget {
               );
             }),
           ],
-        );
-      }),
+        ),
+      ),
     );
+    });
   }
 
   Future<void> _startDownloadFlow(BuildContext context) async {
@@ -1087,7 +1161,10 @@ class DownloaderHomeTab extends StatelessWidget {
       final hasUrl = controller.urlController.value.trim().isNotEmpty;
       final isFetching = controller.isFetching.value;
       final isDownloading = controller.isDownloading.value;
-      final isAudio = controller.selectedFormat.value == 'audio';
+      final media = controller.selectedMedia.value;
+      final isImage = media?.isImageLike ?? false;
+      final isGif = media?.kind == MediaKind.gif;
+      final isAudio = !isImage && controller.selectedFormat.value == 'audio';
 
       return GestureDetector(
         onTap: (!hasUrl || isFetching || isDownloading)
@@ -1125,9 +1202,11 @@ class DownloaderHomeTab extends StatelessWidget {
                 )
               else
                 Icon(
-                  isAudio
-                      ? Icons.audiotrack_rounded
-                      : Icons.file_download_rounded,
+                  isImage
+                      ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
+                      : (isAudio
+                          ? Icons.audiotrack_rounded
+                          : Icons.file_download_rounded),
                   color: Colors.white,
                   size: 22,
                 ),
@@ -1139,8 +1218,10 @@ class DownloaderHomeTab extends StatelessWidget {
                       ? 'Fetching Link...'
                       : isDownloading
                           ? 'Downloading...'
-                          : (isAudio ? 'Download Audio' : 'Download Now'),
-                  key: ValueKey('${isFetching}_${isDownloading}_$isAudio'),
+                          : (isImage
+                              ? (isGif ? 'Download GIF' : 'Download Image')
+                              : (isAudio ? 'Download Audio' : 'Download Now')),
+                  key: ValueKey('${isFetching}_${isDownloading}_${isImage}_${isGif}_$isAudio'),
                   style: openSansBold.copyWith(color: Colors.white, fontSize: 16),
                 ),
               ),

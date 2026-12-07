@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
 import id.flutter.flutter_background_service.BackgroundService
 import id.flutter.flutter_background_service.Config
@@ -66,15 +67,20 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "getAppIcon") {
-                    val packageName = call.argument<String>("packageName")
-                    if (packageName.isNullOrBlank()) {
-                        result.success(null)
-                    } else {
-                        result.success(loadAppIcon(packageName))
+                when (call.method) {
+                    "getAppIcon" -> {
+                        val packageName = call.argument<String>("packageName")
+                        if (packageName.isNullOrBlank()) {
+                            result.success(null)
+                        } else {
+                            result.success(loadAppIcon(packageName))
+                        }
                     }
-                } else {
-                    result.notImplemented()
+                    "openUrl" -> {
+                        val rawUrl = call.argument<String>("url")
+                        result.success(openExternalUrl(rawUrl))
+                    }
+                    else -> result.notImplemented()
                 }
             }
 
@@ -91,6 +97,20 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun openExternalUrl(rawUrl: String?): Boolean {
+        val cleaned = rawUrl?.trim().orEmpty()
+        if (cleaned.isEmpty()) return false
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(cleaned)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

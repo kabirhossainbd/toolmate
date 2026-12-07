@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 
 import '../../core/app_ui.dart';
 import '../../core/style.dart';
+import '../../core/widgets/app_motion.dart';
+import '../video_downloader/widgets/media_thumbnail_view.dart';
 import 'vault_controller.dart';
 
 class VaultScreen extends GetView<VaultController> {
@@ -16,7 +18,11 @@ class VaultScreen extends GetView<VaultController> {
     return AppUi.gradientScaffold(
       context: context,
       appBar: AppBar(
-        title: Text('File Vault', style: openSansBold.copyWith(fontSize: 18)),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+          onPressed: () => Get.back(),
+        ),
+        title: Text('Private Vault', style: openSansBold.copyWith(fontSize: 18)),
         actions: [
           Obx(() {
             if (!controller.isUnlocked.value) return const SizedBox.shrink();
@@ -38,7 +44,13 @@ class VaultScreen extends GetView<VaultController> {
       body: SafeArea(
         child: Obx(() {
           if (controller.isLoading.value) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: AppOrbitalLoader(
+                color: AppUi.brandPurple,
+                icon: Icons.lock_rounded,
+                label: 'Opening secure vault...',
+              ),
+            );
           }
           if (!controller.isUnlocked.value) {
             return _LockGate(controller: controller);
@@ -56,22 +68,34 @@ class VaultScreen extends GetView<VaultController> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Import from gallery'),
+              leading: const Icon(Icons.photo_library_rounded, color: AppUi.brandPurple),
+              title: const Text('Import Photos'),
+              subtitle: const Text('Select one or multiple private images'),
               onTap: () {
                 Navigator.pop(ctx);
-                controller.importFromGallery();
+                controller.importMultipleImages();
               },
             ),
             ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
+              leading: const Icon(Icons.video_library_rounded, color: AppUi.brandDeep),
+              title: const Text('Import Video'),
+              subtitle: const Text('Store a private video inside vault'),
+              onTap: () {
+                Navigator.pop(ctx);
+                controller.importVideoFromGallery();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_rounded, color: AppUi.brandTeal),
+              title: const Text('Take Photo'),
               onTap: () {
                 Navigator.pop(ctx);
                 controller.importFromCamera();
               },
             ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -226,7 +250,7 @@ class _FileList extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Tap + to import images',
+                'Tap + to import private photos or videos',
                 style: openSansRegular.copyWith(
                   color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
                   fontSize: 13,
@@ -243,38 +267,144 @@ class _FileList extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final file = controller.files[index];
-          final name = file.path.split(Platform.pathSeparator).last;
+          final rawName = file.path.split(Platform.pathSeparator).last;
+          final title = controller.displayTitle(rawName);
           final size = controller.formatSize(file.lengthSync());
-          final isImage = _isImage(name);
+          final isImage = controller.isImageFile(rawName);
+          final isVideo = controller.isVideoFile(rawName);
 
-          return Material(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(AppUi.radiusMd),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(AppUi.radiusSm),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: isImage
-                      ? Image.file(file, fit: BoxFit.cover)
-                      : const ColoredBox(
-                          color: Color(0xFFE0E0E0),
-                          child: Icon(Icons.insert_drive_file_outlined),
-                        ),
+          return AppScaleTap(
+            onTap: () => controller.previewMedia(file),
+            child: Material(
+              color: AppUi.cardSurface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppUi.radiusMd),
+                side: BorderSide(color: AppUi.cardBorder(context)),
+              ),
+              child: ListTile(
+                onTap: () => controller.previewMedia(file),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppUi.radiusSm),
+                  child: SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (isImage || isVideo)
+                          MediaThumbnailView(
+                            networkUrl: '',
+                            localPath: file.path,
+                            isImage: isImage,
+                            maxWidth: 162,
+                            fallback: Container(
+                              decoration: BoxDecoration(
+                                gradient:
+                                    AppUi.accentGradient(AppUi.brandPurple),
+                              ),
+                              child: Icon(
+                                isVideo
+                                    ? Icons.videocam_rounded
+                                    : Icons.image_rounded,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: AppUi.accentGradient(AppUi.brandPurple),
+                            ),
+                            child: const Icon(
+                              Icons.insert_drive_file_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                        if (isVideo)
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.52),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              title: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: openSansMedium,
-              ),
-              subtitle: Text(size, style: openSansRegular.copyWith(fontSize: 12)),
-              trailing: IconButton(
-                icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                onPressed: () => _confirmDelete(context, file),
+                title: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: openSansSemiBold.copyWith(fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  '$size • ${isVideo ? "Video" : (isImage ? "Photo" : "File")} • Tap to preview',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: openSansRegular.copyWith(
+                    fontSize: 11.5,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.58),
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Download to Gallery',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      icon: const Icon(
+                        Icons.download_rounded,
+                        color: AppUi.brandDeep,
+                        size: 20,
+                      ),
+                      onPressed: () => controller.downloadToGallery(file),
+                    ),
+                    IconButton(
+                      tooltip: 'Share',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      icon: const Icon(Icons.share_rounded, size: 19),
+                      onPressed: () => controller.shareFile(file),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: Theme.of(context).colorScheme.error,
+                        size: 20,
+                      ),
+                      onPressed: () => _confirmDelete(context, file),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -283,32 +413,15 @@ class _FileList extends StatelessWidget {
     });
   }
 
-  bool _isImage(String name) {
-    final lower = name.toLowerCase();
-    return lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.webp') ||
-        lower.endsWith('.gif') ||
-        lower.endsWith('.heic');
-  }
-
-  void _confirmDelete(BuildContext context, File file) {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('Delete file?'),
-        content: const Text('This removes the file from your vault permanently.'),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              Get.back();
-              controller.deleteFile(file);
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(BuildContext context, File file) async {
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Delete file?',
+      message: 'This removes the file from your private vault permanently.',
+      icon: Icons.delete_outline_rounded,
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
+    if (ok) await controller.deleteFile(file);
   }
 }

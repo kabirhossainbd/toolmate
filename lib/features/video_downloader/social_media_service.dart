@@ -158,11 +158,24 @@ class SocialMediaService {
         path.endsWith('.webm') ||
         path.endsWith('.mov') ||
         path.endsWith('.m4v') ||
+        path.endsWith('.mp3') ||
+        path.endsWith('.m4a') ||
         path.endsWith('.jpg') ||
         path.endsWith('.jpeg') ||
         path.endsWith('.png') ||
         path.endsWith('.webp') ||
         path.endsWith('.gif');
+  }
+
+  /// True only for known social media URLs or direct media/image file links.
+  static bool isSupportedMediaUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return false;
+    final service = SocialMediaService();
+    if (service.isDirectMediaUrl(trimmed)) return true;
+    final host = (Uri.tryParse(trimmed)?.host ?? '').toLowerCase();
+    if (host.isEmpty) return false;
+    return service.detectPlatform(trimmed) != host;
   }
 
   Future<MediaResolveResult> resolve(
@@ -766,9 +779,19 @@ class SocialMediaService {
             lastError = 'Download URL missing';
             continue;
           }
-          final filename = data['filename']?.toString() ??
-              'media_${DateTime.now().millisecondsSinceEpoch}.mp4';
-          final kind = _kindFromPath(filename.toLowerCase());
+          final rawFilename = data['filename']?.toString();
+          final dlPath = Uri.tryParse(dl)?.path.toLowerCase() ?? dl.toLowerCase();
+          final dlKind = _kindFromPath(dlPath);
+          final fallbackExt = dlKind == MediaKind.gif
+              ? 'gif'
+              : (dlKind == MediaKind.image ? 'jpg' : 'mp4');
+          final filename = (rawFilename != null && rawFilename.isNotEmpty)
+              ? rawFilename
+              : 'media_${DateTime.now().millisecondsSinceEpoch}.$fallbackExt';
+          var kind = _kindFromPath(filename.toLowerCase());
+          if (kind == MediaKind.video && dlKind != MediaKind.video) {
+            kind = dlKind;
+          }
           final title = filename.contains('.')
               ? filename.substring(0, filename.lastIndexOf('.'))
               : filename;

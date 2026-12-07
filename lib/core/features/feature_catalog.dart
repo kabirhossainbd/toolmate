@@ -62,9 +62,54 @@ class FeatureCatalog {
       route: '/clipboard',
       category: 'utilities',
     ),
+    FeatureItem(
+      id: 'qrScanner',
+      title: 'qr_scanner',
+      subtitle: 'qr_scanner_sub',
+      icon: FontAwesomeIcons.qrcode,
+      color: AppUi.brandIndigo,
+      route: '/qr-scanner',
+      category: 'media_docs',
+    ),
+    FeatureItem(
+      id: 'imageTools',
+      title: 'image_tools',
+      subtitle: 'image_tools_sub',
+      icon: FontAwesomeIcons.solidImage,
+      color: AppUi.brandEmerald,
+      route: '/image-tools',
+      category: 'media_docs',
+    ),
+    FeatureItem(
+      id: 'pdfTools',
+      title: 'pdf_tools',
+      subtitle: 'pdf_tools_sub',
+      icon: FontAwesomeIcons.filePdf,
+      color: AppUi.brandCoral,
+      route: '/pdf-tools',
+      category: 'media_docs',
+    ),
+    FeatureItem(
+      id: 'videoFrameStudio',
+      title: 'video_frame_studio',
+      subtitle: 'video_frame_studio_sub',
+      icon: FontAwesomeIcons.film,
+      color: AppUi.brandCyan,
+      route: '/video-frame-studio',
+      category: 'media_docs',
+    ),
+    FeatureItem(
+      id: 'fileVault',
+      title: 'file_vault',
+      subtitle: 'file_vault_sub',
+      icon: FontAwesomeIcons.vault,
+      color: AppUi.brandPurple,
+      route: '/file-vault',
+      category: 'media_docs',
+    ),
   ];
 
-  static const categories = ['essentials', 'utilities'];
+  static const categories = ['essentials', 'utilities', 'media_docs'];
 
   static List<FeatureItem> byCategory(String category) =>
       all.where((f) => f.category == category).toList();

@@ -13,10 +13,87 @@ const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0)
 final _kBracketRegex = RegExp(r'\s*\[.*?\]');
 final _kParenRegex = RegExp(r'\s*\(.*?\)$');
 
-class DownloaderDownloadsTab extends StatelessWidget {
+class DownloaderDownloadsTab extends StatefulWidget {
   final VideoDownloaderController controller;
 
   const DownloaderDownloadsTab({super.key, required this.controller});
+
+  @override
+  State<DownloaderDownloadsTab> createState() => _DownloaderDownloadsTabState();
+}
+
+class _DownloaderDownloadsTabState extends State<DownloaderDownloadsTab> {
+  static const _filters = ['All', 'Videos', 'Audio', 'Images'];
+
+  late final PageController _pageController;
+  late final ScrollController _chipScrollController;
+  late final List<GlobalKey> _chipKeys;
+  int _navigationEpoch = 0;
+  bool _isProgrammaticPageChange = false;
+
+  VideoDownloaderController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialIndex = _filters
+        .indexOf(controller.selectedFilter.value)
+        .clamp(0, _filters.length - 1);
+    _pageController = PageController(initialPage: initialIndex);
+    _chipScrollController = ScrollController();
+    _chipKeys = List<GlobalKey>.generate(_filters.length, (_) => GlobalKey());
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _chipScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollChipIntoView(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_chipScrollController.hasClients &&
+          _chipScrollController.position.maxScrollExtent <= 0) {
+        return;
+      }
+      final ctx = _chipKeys[index].currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: 0.5,
+      );
+    });
+  }
+
+  Future<void> _onTabTap(int index) async {
+    controller.selectedFilter.value = _filters[index];
+    _scrollChipIntoView(index);
+    if (!_pageController.hasClients) return;
+    final page = _pageController.page ?? index.toDouble();
+
+    final epoch = ++_navigationEpoch;
+    _isProgrammaticPageChange = true;
+    try {
+      final rounded = page.round();
+      // Jump adjacent first on multi-tab hops so intermediate heavy pages aren't built mid-slide.
+      if ((index - rounded).abs() > 1) {
+        _pageController.jumpToPage(index > rounded ? index - 1 : index + 1);
+      }
+      await _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      if (epoch == _navigationEpoch) {
+        _isProgrammaticPageChange = false;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +109,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
         _buildSearchBar(context, isDark),
         const SizedBox(height: 10),
 
-        // ── Animated Filter Tabs (All, Videos, Audio, Images) ───────────────
+        // ── Auto-Scrolling Animated Filter Tabs (All, Videos, Audio, Images)
         _buildFilterChips(context, isDark),
         const SizedBox(height: 10),
 
@@ -65,76 +142,103 @@ class DownloaderDownloadsTab extends StatelessWidget {
           ).animate().fadeIn(duration: 200.ms);
         }),
 
-        // ── Downloads Items List ────────────────────────────────────────────
+        // ── Smooth Swipeable Category Pages ─────────────────────────────────
         Expanded(
-          child: Obx(() {
-            final history = controller.downloadHistory;
-            final filter = controller.selectedFilter.value;
-            final query =
-                controller.downloadsSearchQuery.value.toLowerCase().trim();
+          child: PageView.builder(
+            controller: _pageController,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _filters.length,
+            onPageChanged: (index) {
+              if (_isProgrammaticPageChange) return;
+              controller.selectedFilter.value = _filters[index];
+              _scrollChipIntoView(index);
+            },
+            itemBuilder: (context, pageIndex) {
+              final filter = _filters[pageIndex];
+              return _KeepAlivePage(
+                child: RepaintBoundary(
+                  child: Obx(() {
+                    final history = controller.downloadHistory;
+                    final query = controller.downloadsSearchQuery.value
+                        .toLowerCase()
+                        .trim();
 
-            final filteredList = history.where((v) {
-              final isAudio = _isAudio(v);
-              final isImg = v.isImage;
-              final matchesFilter = switch (filter) {
-                'Videos' => !isAudio && !isImg,
-                'Audio' => isAudio,
-                'Images' => isImg,
-                _ => true,
-              };
-              if (!matchesFilter) return false;
-              if (query.isNotEmpty) {
-                return v.title.toLowerCase().contains(query) ||
-                    v.platform.toLowerCase().contains(query);
-              }
-              return true;
-            }).toList();
+                    final filteredList = history.where((v) {
+                      final isAudio = _isAudio(v);
+                      final isImg = v.isImage;
+                      final matchesFilter = switch (filter) {
+                        'Videos' => !isAudio && !isImg,
+                        'Audio' => isAudio,
+                        'Images' => isImg,
+                        _ => true,
+                      };
+                      if (!matchesFilter) return false;
+                      if (query.isNotEmpty) {
+                        return v.title.toLowerCase().contains(query) ||
+                            v.platform.toLowerCase().contains(query);
+                      }
+                      return true;
+                    }).toList();
 
-            if (filteredList.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.download_done_rounded,
-                      size: 64,
-                      color:
-                          isDark ? Colors.grey.shade700 : Colors.grey.shade400,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      query.isNotEmpty
-                          ? 'No matching downloads'
-                          : 'No downloads found',
-                      style: openSansSemiBold.copyWith(
-                        color: isDark ? Colors.white70 : Colors.black87,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Downloaded videos, audio & images will appear here',
-                      style: TextStyle(
-                        color: isDark
-                            ? Colors.grey.shade500
-                            : Colors.grey.shade600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ).animate().fadeIn(duration: 240.ms),
+                    if (filteredList.isEmpty) {
+                      return Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.download_done_rounded,
+                                size: 56,
+                                color: isDark
+                                    ? Colors.grey.shade700
+                                    : Colors.grey.shade400,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                query.isNotEmpty
+                                    ? 'No matching downloads'
+                                    : 'No ${filter == "All" ? "downloads" : filter.toLowerCase()} found',
+                                textAlign: TextAlign.center,
+                                style: openSansSemiBold.copyWith(
+                                  color: isDark ? Colors.white70 : Colors.black87,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Downloaded videos, audio & images will appear here',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.grey.shade500
+                                      : Colors.grey.shade600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: filteredList.length,
+                      itemBuilder: (context, index) {
+                        final video = filteredList[index];
+                        return _buildDownloadCard(context, video, isDark);
+                      },
+                    );
+                  }),
+                ),
               );
-            }
-
-            return ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: filteredList.length,
-              itemBuilder: (context, index) {
-                final video = filteredList[index];
-                return _buildDownloadCard(context, video, isDark);
-              },
-            );
-          }),
+            },
+          ),
         ),
 
         // ── Storage Usage Gauge Widget ──────────────────────────────────────
@@ -146,7 +250,9 @@ class DownloaderDownloadsTab extends StatelessWidget {
   bool _isAudio(VideoModel v) =>
       v.mediaType == 'audio' ||
       v.savePath.endsWith('.m4a') ||
-      v.savePath.endsWith('.mp3');
+      v.savePath.endsWith('.mp3') ||
+      v.savePath.endsWith('.opus') ||
+      v.savePath.endsWith('.wav');
 
   Widget _buildHeader(BuildContext context, bool isDark) {
     final titleColor = isDark ? Colors.white : Colors.black87;
@@ -238,88 +344,98 @@ class DownloaderDownloadsTab extends StatelessWidget {
   }
 
   Widget _buildFilterChips(BuildContext context, bool isDark) {
-    final filters = ['All', 'Videos', 'Audio', 'Images'];
-
     return Obx(() {
-      final selected = controller.selectedFilter.value;
       final history = controller.downloadHistory;
-
-      int countFor(String f) => switch (f) {
-            'Videos' =>
-              history.where((v) => !_isAudio(v) && !v.isImage).length,
-            'Audio' => history.where(_isAudio).length,
-            'Images' => history.where((v) => v.isImage).length,
-            _ => history.length,
-          };
+      var videoCount = 0;
+      var audioCount = 0;
+      var imageCount = 0;
+      for (final v in history) {
+        if (_isAudio(v)) {
+          audioCount++;
+        } else if (v.isImage) {
+          imageCount++;
+        } else {
+          videoCount++;
+        }
+      }
+      final counts = <String, int>{
+        'All': history.length,
+        'Videos': videoCount,
+        'Audio': audioCount,
+        'Images': imageCount,
+      };
 
       return SizedBox(
-        height: 36,
-        child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+        height: 38,
+        child: SingleChildScrollView(
+          controller: _chipScrollController,
           scrollDirection: Axis.horizontal,
-          itemCount: filters.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final filter = filters[i];
-            final isSelected = selected == filter;
-            final count = countFor(filter);
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: List.generate(_filters.length, (i) {
+              final filter = _filters[i];
+              final count = counts[filter] ?? 0;
 
-            return GestureDetector(
-              onTap: () => controller.selectedFilter.value = filter,
-              child: AnimatedScale(
-                scale: isSelected ? 1.0 : 0.96,
-                duration: const Duration(milliseconds: 180),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? _kBlue
-                        : (isDark ? const Color(0xFF1A1F27) : Colors.white),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isSelected
-                          ? _kBlue
-                          : (isDark ? Colors.white12 : Colors.grey.shade300),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        child: isSelected
-                            ? const Padding(
-                                key: ValueKey('chk'),
-                                padding: EdgeInsets.only(right: 4),
-                                child: Icon(
-                                  Icons.check_rounded,
-                                  color: Colors.white,
-                                  size: 13,
-                                ),
-                              )
-                            : const SizedBox.shrink(key: ValueKey('nochk')),
+              return Padding(
+                key: _chipKeys[i],
+                padding: EdgeInsets.only(right: i < _filters.length - 1 ? 8 : 0),
+                child: Obx(() {
+                  final isSelected = controller.selectedFilter.value == filter;
+                  return GestureDetector(
+                    onTap: () => _onTabTap(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
                       ),
-                      Text(
-                        '$filter ($count)',
-                        style: TextStyle(
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? _kBlue
+                            : (isDark ? const Color(0xFF1A1F27) : Colors.white),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
                           color: isSelected
-                              ? Colors.white
-                              : (isDark ? Colors.white70 : Colors.black87),
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 12,
+                              ? _kBlue
+                              : (isDark
+                                  ? Colors.white12
+                                  : Colors.grey.shade300),
                         ),
+                        boxShadow: isSelected
+                            ? AppUi.softGlow(_kBlue, opacity: 0.28)
+                            : null,
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isSelected)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 4),
+                              child: Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 13,
+                              ),
+                            ),
+                          Text(
+                            '$filter ($count)',
+                            style: TextStyle(
+                              color: isSelected
+                                  ? Colors.white
+                                  : (isDark ? Colors.white70 : Colors.black87),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              );
+            }),
+          ),
         ),
       );
     });
@@ -449,6 +565,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
                         progress: 1.0,
                         color: Color(0xFF00C853),
                         height: 5,
+                        animate: false,
                       ),
                     ],
                   ),
@@ -551,6 +668,7 @@ class DownloaderDownloadsTab extends StatelessWidget {
               leadingText:
                   'Storage Used • ${usedMB.toStringAsFixed(1)} MB / ${totalGB.toStringAsFixed(0)} GB',
               trailingText: '${(percent * 100).toStringAsFixed(1)}%',
+              animate: false,
             ),
             const SizedBox(height: 4),
             Align(
@@ -564,5 +682,26 @@ class DownloaderDownloadsTab extends StatelessWidget {
         );
       }),
     );
+  }
+}
+
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

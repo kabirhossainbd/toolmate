@@ -21,4 +21,9 @@ abstract class Routes {
   static const notes = '/notes';
   static const unitConverter = '/unit-converter';
   static const clipboard = '/clipboard';
+  static const qrScanner = '/qr-scanner';
+  static const imageTools = '/image-tools';
+  static const pdfTools = '/pdf-tools';
+  static const videoFrameStudio = '/video-frame-studio';
+  static const fileVault = '/file-vault';
 }

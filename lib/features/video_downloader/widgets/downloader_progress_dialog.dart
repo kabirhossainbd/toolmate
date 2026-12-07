@@ -9,6 +9,7 @@ import '../social_media_service.dart';
 import '../video_downloader_controller.dart';
 import '../video_model.dart';
 import 'downloader_motion_widgets.dart';
+import 'media_thumbnail_view.dart';
 
 const _kBlue = AppUi.brandDeep; // Color(0xFF1565C0) - Toolmate Brand Blue
 
@@ -25,7 +26,10 @@ void showDownloadingDialog(
         final total = controller.downloadTotalBytes.value;
         final speed = controller.downloadSpeedMBps.value;
         final statusText = controller.downloadStatusText.value;
-        final isAudio = controller.selectedFormat.value == 'audio';
+        final media = controller.selectedMedia.value;
+        final isImage = media?.isImageLike ?? false;
+        final isGif = media?.kind == MediaKind.gif;
+        final isAudio = !isImage && controller.selectedFormat.value == 'audio';
 
         final sizeLabel = total > 0
             ? '${controller.formatBytes(received)} / ${controller.formatBytes(total)}'
@@ -39,13 +43,19 @@ void showDownloadingDialog(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  isAudio ? Icons.audiotrack_rounded : Icons.downloading_rounded,
+                  isImage
+                      ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
+                      : (isAudio
+                          ? Icons.audiotrack_rounded
+                          : Icons.downloading_rounded),
                   color: _kBlue,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  isAudio ? 'Downloading Audio' : 'Downloading Media',
+                  isImage
+                      ? (isGif ? 'Downloading GIF' : 'Downloading Image')
+                      : (isAudio ? 'Downloading Audio' : 'Downloading Media'),
                   style: openSansBold.copyWith(
                     color: Theme.of(context).brightness == Brightness.dark
                         ? Colors.white
@@ -61,9 +71,11 @@ void showDownloadingDialog(
             MotionCircularProgress(
               progress: progress,
               color: _kBlue,
-              icon: isAudio
-                  ? Icons.music_note_rounded
-                  : Icons.arrow_downward_rounded,
+              icon: isImage
+                  ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
+                  : (isAudio
+                      ? Icons.music_note_rounded
+                      : Icons.arrow_downward_rounded),
               subtitle: speedLabel.isNotEmpty ? speedLabel : 'Active',
             ),
             const SizedBox(height: 20),
@@ -130,91 +142,302 @@ void showDownloadCompleteDialog(
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final titleColor = isDark ? Colors.white : Colors.black87;
   final subtitleColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+  final cardBg = isDark
+      ? Colors.white.withValues(alpha: 0.05)
+      : const Color(0xFFF3F6FB);
+  final borderColor = isDark ? Colors.white12 : Colors.grey.shade200;
+
+  final isAudio = completedMedia.mediaType == 'audio' ||
+      completedMedia.savePath.endsWith('.m4a') ||
+      completedMedia.savePath.endsWith('.mp3') ||
+      completedMedia.savePath.endsWith('.opus') ||
+      completedMedia.savePath.endsWith('.wav');
+  final isImg = completedMedia.isImage;
+
+  final primaryLabel = isAudio
+      ? 'Play Audio'
+      : (isImg ? 'View Photo' : 'Play Video');
+  final primaryIcon = isAudio
+      ? Icons.headphones_rounded
+      : (isImg ? Icons.image_rounded : Icons.play_arrow_rounded);
+
   final savedMsg = controller.saveToGallery.value
-      ? 'Saved to Photos Gallery & Downloads.'
-      : 'Saved to ToolMate Downloads.';
+      ? 'Saved to Photos Gallery & Downloads'
+      : 'Saved to ToolMate Downloads';
+  final kindTag = isAudio ? 'AUDIO' : (isImg ? 'PHOTO' : 'VIDEO');
 
   Get.dialog(
     AnimatedDialogShell(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // ── Green Checkmark Motion Circle ─────────────────────────────────
-          Container(
-            width: 78,
-            height: 78,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFF00E676), Color(0xFF00C853)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF00E676).withValues(alpha: 0.4),
-                  blurRadius: 24,
-                  spreadRadius: 3,
+          // ── Pulsing Success Badge ─────────────────────────────────────────
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 94,
+                height: 94,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF00E676).withValues(alpha: 0.14),
                 ),
-              ],
-            ),
-            child: const Icon(
-              Icons.check_rounded,
-              color: Colors.black,
-              size: 46,
-            ),
-          )
-              .animate()
-              .scale(
-                begin: const Offset(0.5, 0.5),
-                end: const Offset(1.0, 1.0),
-                duration: 420.ms,
-                curve: Curves.elasticOut,
               )
-              .fadeIn(duration: 250.ms),
-          const SizedBox(height: 18),
+                  .animate(onPlay: (c) => c.repeat(reverse: true))
+                  .scale(
+                    begin: const Offset(0.92, 0.92),
+                    end: const Offset(1.06, 1.06),
+                    duration: 1200.ms,
+                    curve: Curves.easeInOut,
+                  ),
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF00E676), Color(0xFF00C853)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF00E676).withValues(alpha: 0.42),
+                      blurRadius: 22,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: Colors.black,
+                  size: 42,
+                ),
+              )
+                  .animate()
+                  .scale(
+                    begin: const Offset(0.45, 0.45),
+                    end: const Offset(1.0, 1.0),
+                    duration: 460.ms,
+                    curve: Curves.elasticOut,
+                  )
+                  .fadeIn(duration: 220.ms),
+            ],
+          ),
+          const SizedBox(height: 14),
 
           Text(
             'Download Complete!',
-            style: openSansBold.copyWith(color: titleColor, fontSize: 19),
-          ),
-          const SizedBox(height: 6),
-
-          Text(
-            completedMedia.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: openSansSemiBold.copyWith(
-              color: titleColor.withValues(alpha: 0.85),
-              fontSize: 13,
+            style: openSansExtraBold.copyWith(color: titleColor, fontSize: 19),
+          )
+              .animate(delay: 60.ms)
+              .fadeIn(duration: 240.ms)
+              .slideY(begin: 0.12, end: 0, curve: Curves.easeOutCubic),
+          const SizedBox(height: 4),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.check_circle_outline_rounded,
+                size: 13,
+                color: Color(0xFF00C853),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  savedMsg,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: subtitleColor, fontSize: 12),
+                ),
+              ),
+            ],
+          ).animate(delay: 90.ms).fadeIn(duration: 240.ms),
+          const SizedBox(height: 16),
+
+          // ── Saved Media Summary Card ──────────────────────────────────────
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
             ),
-          ),
-          const SizedBox(height: 6),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: isAudio
+                      ? Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            gradient: AppUi.accentGradient(_kBlue),
+                          ),
+                          child: const Icon(
+                            Icons.music_note_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        )
+                      : MediaThumbnailView(
+                          networkUrl: completedMedia.thumbnailUrl,
+                          videoUrl: completedMedia.url,
+                          localPath: completedMedia.savePath,
+                          isImage: isImg,
+                          width: 52,
+                          height: 52,
+                          maxWidth: 160,
+                          fallback: Container(
+                            decoration: BoxDecoration(
+                              gradient: AppUi.accentGradient(_kBlue),
+                            ),
+                            child: Icon(
+                              isImg
+                                  ? Icons.image_rounded
+                                  : Icons.play_circle_fill_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        completedMedia.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: openSansSemiBold.copyWith(
+                          color: titleColor,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _kBlue.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              kindTag,
+                              style: openSansBold.copyWith(
+                                color: _kBlue,
+                                fontSize: 9.5,
+                              ),
+                            ),
+                          ),
+                          if (completedMedia.platform.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                completedMedia.platform,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: subtitleColor,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 6),
+                          Obx(() {
+                            final sz = controller
+                                .getFileSize(completedMedia.savePath);
+                            if (sz == '-- MB') return const SizedBox.shrink();
+                            return Text(
+                              '• $sz',
+                              style: TextStyle(
+                                color: subtitleColor,
+                                fontSize: 11,
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+              .animate(delay: 120.ms)
+              .fadeIn(duration: 260.ms)
+              .slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
+          const SizedBox(height: 18),
 
-          Text(
-            savedMsg,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: subtitleColor, fontSize: 12),
-          ),
-          const SizedBox(height: 22),
+          // ── Full-Width Primary Action Button ──────────────────────────────
+          GestureDetector(
+            onTap: () {
+              Get.back();
+              controller.openMedia(completedMedia);
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                gradient: AppUi.accentGradient(_kBlue),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: AppUi.softGlow(_kBlue, opacity: 0.35),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(primaryIcon, color: Colors.white, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    primaryLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: openSansBold.copyWith(
+                      color: Colors.white,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+              .animate(delay: 160.ms)
+              .fadeIn(duration: 240.ms)
+              .slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
+          const SizedBox(height: 10),
 
+          // ── Equal 50/50 Share & Done Row ──────────────────────────────────
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    side: BorderSide(
-                      color: isDark ? Colors.white24 : Colors.grey.shade300,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 12,
                     ),
+                    side: BorderSide(color: borderColor),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  icon: Icon(Icons.share_rounded, color: titleColor, size: 18),
+                  icon: Icon(Icons.share_rounded, color: titleColor, size: 17),
                   label: Text(
                     'Share',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                     style: openSansSemiBold.copyWith(
                       color: titleColor,
                       fontSize: 13,
@@ -228,50 +451,43 @@ void showDownloadCompleteDialog(
               ),
               const SizedBox(width: 10),
               Expanded(
-                flex: 2,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _kBlue,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    backgroundColor: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : const Color(0xFFF1F4F9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    elevation: 4,
                   ),
-                  icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
+                  icon: Icon(
+                    Icons.done_all_rounded,
+                    color: subtitleColor,
+                    size: 17,
+                  ),
                   label: Text(
-                    'Open Now',
-                    style: openSansBold.copyWith(
-                      color: Colors.white,
-                      fontSize: 14,
+                    'Done',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: openSansSemiBold.copyWith(
+                      color: titleColor,
+                      fontSize: 13,
                     ),
                   ),
-                  onPressed: () {
-                    Get.back();
-                    controller.openMedia(completedMedia);
-                  },
+                  onPressed: () => Get.back(),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-
-          SizedBox(
-            width: double.infinity,
-            child: TextButton(
-              onPressed: () => Get.back(),
-              child: Text(
-                'Done',
-                style: openSansSemiBold.copyWith(
-                  color: subtitleColor,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-          ),
+          ).animate(delay: 200.ms).fadeIn(duration: 240.ms),
         ],
       ),
     ),
+    transitionDuration: const Duration(milliseconds: 140),
     barrierDismissible: true,
   );
 }

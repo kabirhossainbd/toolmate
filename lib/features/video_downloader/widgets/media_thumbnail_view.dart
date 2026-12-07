@@ -45,6 +45,7 @@ class _MediaThumbnailViewState extends State<MediaThumbnailView> {
   };
 
   static final Map<String, Uint8List?> _frameCache = <String, Uint8List?>{};
+  static final Map<String, File?> _localFileCache = <String, File?>{};
   static final Map<String, Future<Uint8List?>> _inFlight =
       <String, Future<Uint8List?>>{};
 
@@ -53,10 +54,12 @@ class _MediaThumbnailViewState extends State<MediaThumbnailView> {
   bool _networkFailed = false;
   int _ytFallbackStep = 0;
   bool _isExtracting = false;
+  bool _checkingLocal = false;
 
   @override
   void initState() {
     super.initState();
+    _syncFromCache();
     _resolve();
   }
 
@@ -73,7 +76,40 @@ class _MediaThumbnailViewState extends State<MediaThumbnailView> {
       _networkFailed = false;
       _ytFallbackStep = 0;
       _isExtracting = false;
+      _checkingLocal = false;
+      _syncFromCache();
       _resolve();
+    }
+  }
+
+  void _syncFromCache() {
+    if (widget.isAudio) return;
+    final path = widget.localPath;
+    if (path.isNotEmpty) {
+      if (widget.isImage) {
+        if (_localFileCache.containsKey(path)) {
+          _existingLocalImage = _localFileCache[path];
+        } else {
+          _checkingLocal = true;
+        }
+        return;
+      }
+      if (_frameCache.containsKey(path)) {
+        _extractedBytes = _frameCache[path];
+        return;
+      }
+      if (_localFileCache.containsKey(path) && _localFileCache[path] == null) {
+        // Local file known missing; check network cache fallback next.
+      } else {
+        _checkingLocal = true;
+      }
+    }
+    final netVideo = widget.videoUrl.trim();
+    if (_extractedBytes == null &&
+        widget.networkUrl.trim().isEmpty &&
+        netVideo.isNotEmpty &&
+        _frameCache.containsKey(netVideo)) {
+      _extractedBytes = _frameCache[netVideo];
     }
   }
 
@@ -81,22 +117,30 @@ class _MediaThumbnailViewState extends State<MediaThumbnailView> {
     if (widget.isAudio) return;
 
     if (widget.isImage) {
+      if (_existingLocalImage != null) return;
       if (widget.localPath.isNotEmpty) {
-        final f = File(widget.localPath);
-        if (await f.exists()) {
-          if (mounted) setState(() => _existingLocalImage = f);
-          return;
-        }
+        final f = await _resolveLocalFile(widget.localPath);
+        if (!mounted) return;
+        setState(() {
+          _checkingLocal = false;
+          _existingLocalImage = f;
+        });
+        return;
       }
       return;
     }
 
     // Video: prefer local file frame extraction when downloaded on disk.
+    if (_extractedBytes != null) return;
     if (widget.localPath.isNotEmpty) {
-      final f = File(widget.localPath);
-      if (await f.exists()) {
+      final f = await _resolveLocalFile(widget.localPath);
+      if (!mounted) return;
+      if (f != null) {
+        _checkingLocal = false;
         await _extractFrame(widget.localPath, isLocal: true);
         if (_extractedBytes != null) return;
+      } else if (mounted) {
+        setState(() => _checkingLocal = false);
       }
     }
 
@@ -104,6 +148,17 @@ class _MediaThumbnailViewState extends State<MediaThumbnailView> {
     if (widget.networkUrl.trim().isEmpty && widget.videoUrl.trim().isNotEmpty) {
       await _extractFrame(widget.videoUrl.trim(), isLocal: false);
     }
+  }
+
+  Future<File?> _resolveLocalFile(String path) async {
+    if (_localFileCache.containsKey(path)) {
+      return _localFileCache[path];
+    }
+    final f = File(path);
+    final exists = await f.exists();
+    final resolved = exists ? f : null;
+    _localFileCache[path] = resolved;
+    return resolved;
   }
 
   Future<void> _extractFrame(String source, {required bool isLocal}) async {
@@ -211,9 +266,12 @@ class _MediaThumbnailViewState extends State<MediaThumbnailView> {
         fit: widget.fit,
         width: widget.width,
         height: widget.height,
+        cacheWidth: widget.maxWidth,
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => widget.fallback,
       );
+    } else if (_checkingLocal) {
+      content = widget.fallback;
     } else {
       final url = _effectiveNetworkUrl();
       if (url.isNotEmpty && !_networkFailed) {
