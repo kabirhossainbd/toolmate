@@ -686,9 +686,32 @@ class VideoDownloaderController extends GetxController {
     return mediaDir.path;
   }
 
+  Map<String, String> _buildDownloadHeaders(String platform, String url) {
+    final host = (Uri.tryParse(url)?.host ?? '').toLowerCase();
+    return {
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+      'Accept': 'video/mp4,audio/mp4,audio/mpeg,image/webp,image/jpeg,*/*',
+      'Accept-Language': 'en-US,en;q=0.9',
+      if (platform == 'YouTube' || host.contains('googlevideo'))
+        'Referer': 'https://www.youtube.com/',
+      if (platform == 'Instagram' || host.contains('cdninstagram'))
+        'Referer': 'https://www.instagram.com/',
+      if (platform == 'Facebook' || host.contains('fbcdn'))
+        'Referer': 'https://www.facebook.com/',
+      if (platform == 'TikTok' || host.contains('tiktok'))
+        'Referer': 'https://www.tiktok.com/',
+      if (platform == 'Pinterest' || host.contains('pinimg'))
+        'Referer': 'https://www.pinterest.com/',
+      if (platform == 'X / Twitter' || host.contains('twimg'))
+        'Referer': 'https://x.com/',
+    };
+  }
+
   Future<VideoModel?> downloadVideo({
     StreamOption? customStream,
     bool openOnComplete = false,
+    bool isRetryAttempt = false,
   }) async {
     final media = selectedMedia.value;
     if (media == null) return null;
@@ -770,12 +793,7 @@ class VideoDownloaderController extends GetxController {
               : 'Downloading ${activeStream?.qualityLabel ?? (isImage ? "image" : "media")}...';
         },
         options: dio.Options(
-          headers: {
-            'User-Agent':
-                'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
-            'Accept': '*/*',
-            if (media.platform == 'YouTube') 'Referer': 'https://www.youtube.com/',
-          },
+          headers: _buildDownloadHeaders(media.platform, downloadUrl),
           followRedirects: true,
           validateStatus: (s) => s != null && s < 400,
         ),
@@ -868,12 +886,56 @@ class VideoDownloaderController extends GetxController {
         Get.snackbar('Cancelled', 'Download cancelled.');
         return null;
       }
+
+      // Auto-retry on HTTP 403 Forbidden link expiry
+      if (e.response?.statusCode == 403 && !isRetryAttempt && media.sourceUrl.isNotEmpty) {
+        Get.log('403 Forbidden received. Auto-refreshing link for ${media.sourceUrl}...');
+        downloadStatusText.value = 'Refreshing expired link...';
+        final freshResult = await _social.resolve(media.sourceUrl);
+        if (freshResult.isSuccess && freshResult.items.isNotEmpty) {
+          final freshMedia = freshResult.items.first;
+          selectMedia(freshMedia);
+          return await downloadVideo(
+            customStream: customStream,
+            openOnComplete: openOnComplete,
+            isRetryAttempt: true,
+          );
+        }
+      }
+
       Get.log('Download error: $e');
-      Get.snackbar('Error', 'Failed to download media.');
+
+      if (Get.isDialogOpen ?? false) {
+        Get.back();
+      }
+
+      final status = e.response?.statusCode;
+      if (status == 403) {
+        Get.snackbar(
+          'Download Failed (HTTP 403)',
+          'Link expired or post restricted. Try refreshing or re-pasting the link.',
+          duration: const Duration(seconds: 4),
+        );
+      } else if (status == 404) {
+        Get.snackbar(
+          'Download Failed (HTTP 404)',
+          'Media file not found on server.',
+          duration: const Duration(seconds: 4),
+        );
+      } else {
+        Get.snackbar(
+          'Download Failed',
+          'Network error or connection refused by server.',
+          duration: const Duration(seconds: 4),
+        );
+      }
       return null;
     } catch (e) {
       Get.log('Download error: $e');
-      Get.snackbar('Error', 'Failed to download media.');
+      if (Get.isDialogOpen ?? false) {
+        Get.back();
+      }
+      Get.snackbar('Download Failed', 'Failed to download media.');
       return null;
     } finally {
       if (identical(_downloadCancelToken, cancelToken)) {
