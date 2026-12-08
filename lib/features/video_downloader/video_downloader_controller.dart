@@ -638,6 +638,44 @@ class VideoDownloaderController extends GetxController {
     return File(path).exists();
   }
 
+  Future<String> _getPublicSaveDirectory({
+    required bool isAudio,
+    required bool isImage,
+  }) async {
+    if (Platform.isAndroid) {
+      try {
+        Directory publicDir;
+        if (isAudio) {
+          publicDir = Directory('/storage/emulated/0/Download/Toolmate/Music');
+        } else if (isImage) {
+          publicDir = Directory('/storage/emulated/0/Download/Toolmate/Pictures');
+        } else {
+          publicDir = Directory('/storage/emulated/0/Download/Toolmate/Videos');
+        }
+        if (!publicDir.existsSync()) {
+          await publicDir.create(recursive: true);
+        }
+        return publicDir.path;
+      } catch (e) {
+        debugPrint('Failed to create public Download/Toolmate dir: $e');
+        try {
+          final downloadDir = Directory('/storage/emulated/0/Download/Toolmate');
+          if (!downloadDir.existsSync()) {
+            await downloadDir.create(recursive: true);
+          }
+          return downloadDir.path;
+        } catch (_) {}
+      }
+    }
+    // Fallback or iOS
+    final docsDir = await getApplicationDocumentsDirectory();
+    final mediaDir = Directory('${docsDir.path}/toolmate_media');
+    if (!mediaDir.existsSync()) {
+      await mediaDir.create(recursive: true);
+    }
+    return mediaDir.path;
+  }
+
   Future<VideoModel?> downloadVideo({
     StreamOption? customStream,
     bool openOnComplete = false,
@@ -672,11 +710,10 @@ class VideoDownloaderController extends GetxController {
     String? savePath;
 
     try {
-      final docsDir = await getApplicationDocumentsDirectory();
-      final mediaDir = Directory('${docsDir.path}/toolmate_media');
-      if (!mediaDir.existsSync()) {
-        await mediaDir.create(recursive: true);
-      }
+      final saveDir = await _getPublicSaveDirectory(
+        isAudio: isAudio,
+        isImage: isImage,
+      );
       final safeName = media.filename
           .replaceAll(RegExp(r'[^\w.\-]'), '_')
           .replaceAll(RegExp(r'_+'), '_');
@@ -685,7 +722,7 @@ class VideoDownloaderController extends GetxController {
           safeName.contains('.') ? safeName.split('.').first : safeName;
       final baseName = rawBase.isEmpty ? 'media' : rawBase;
       final fileName = '${baseName}_$stamp.$container';
-      var finalPath = '${mediaDir.path}/$fileName';
+      var finalPath = '$saveDir/$fileName';
       savePath = finalPath;
 
       var lastTick = DateTime.now();
@@ -735,7 +772,7 @@ class VideoDownloaderController extends GetxController {
           final currentExt = _extractExtension(finalPath);
           final sameJpeg = currentExt == 'jpeg' && ctExt == 'jpg';
           if (!sameJpeg && currentExt != ctExt) {
-            final renamedPath = '${mediaDir.path}/${baseName}_$stamp.$ctExt';
+            final renamedPath = '$saveDir/${baseName}_$stamp.$ctExt';
             try {
               final renamed = await File(finalPath).rename(renamedPath);
               finalPath = renamed.path;
@@ -746,10 +783,24 @@ class VideoDownloaderController extends GetxController {
       }
 
       downloadProgress.value = 1.0;
-      downloadStatusText.value = 'Saving to device...';
+      downloadStatusText.value = 'Saving to public storage...';
+
+      // Also copy audio track to Music folder on Android so music players auto-scan it!
+      if (isAudio && Platform.isAndroid) {
+        try {
+          final musicDir = Directory('/storage/emulated/0/Music/Toolmate');
+          if (!musicDir.existsSync()) {
+            await musicDir.create(recursive: true);
+          }
+          final musicFilePath = '${musicDir.path}/$fileName';
+          await File(finalPath).copy(musicFilePath);
+        } catch (e) {
+          debugPrint('Audio Music folder copy notice: $e');
+        }
+      }
 
       bool saved;
-      if (!saveToGallery.value || isAudio) {
+      if (isAudio) {
         saved = true;
       } else {
         saved = await _saveToGallerySafe(finalPath, isImage: isImage);
