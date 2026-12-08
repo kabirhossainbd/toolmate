@@ -560,7 +560,7 @@ class VideoDownloaderController extends GetxController {
     return ext;
   }
 
-  /// Resolves the output container extension without forcing `.mp4` on images or GIFs.
+  /// Resolves the output container extension without forcing `.mp4` on images, GIFs, or Audio.
   static String resolveMediaContainer({
     required ResolvedMedia media,
     required StreamOption? activeStream,
@@ -568,9 +568,19 @@ class VideoDownloaderController extends GetxController {
     required String defaultAudioType,
     required String downloadUrl,
   }) {
-    final streamExt = activeStream?.container.trim().toLowerCase() ?? '';
-    if (streamExt.isNotEmpty) {
-      return streamExt;
+    if (isAudio) {
+      final streamExt = activeStream?.container.trim().toLowerCase() ?? '';
+      if (streamExt == 'mp3' ||
+          streamExt == 'm4a' ||
+          streamExt == 'aac' ||
+          streamExt == 'opus' ||
+          streamExt == 'ogg') {
+        return streamExt;
+      }
+      final fallbackAudio = defaultAudioType.trim().toLowerCase();
+      return (fallbackAudio == 'm4a' || fallbackAudio == 'mp3')
+          ? fallbackAudio
+          : 'mp3';
     }
 
     if (media.isImageLike) {
@@ -586,9 +596,9 @@ class VideoDownloaderController extends GetxController {
       return media.kind == MediaKind.gif ? 'gif' : 'jpg';
     }
 
-    if (isAudio) {
-      final fallbackAudio = defaultAudioType.trim().toLowerCase();
-      return fallbackAudio.isNotEmpty ? fallbackAudio : 'mp3';
+    final streamExt = activeStream?.container.trim().toLowerCase() ?? '';
+    if (streamExt.isNotEmpty) {
+      return streamExt;
     }
 
     final fileExt = _extractExtension(media.filename);
@@ -685,14 +695,21 @@ class VideoDownloaderController extends GetxController {
     if (!(await _requestPermissions())) return null;
 
     final activeStream = customStream ?? selectedStream.value;
-    final downloadUrl = activeStream?.url ?? media.downloadUrl;
     final isImage = media.isImageLike;
     final isAudio = !isImage &&
-        (activeStream?.isAudioOnly ??
-            (selectedFormat.value == 'audio' || media.isAudio));
+        (activeStream?.isAudioOnly == true ||
+            selectedFormat.value == 'audio' ||
+            media.isAudio);
+
+    StreamOption? effectiveStream = activeStream;
+    if (isAudio && (effectiveStream == null || !effectiveStream.isAudioOnly)) {
+      effectiveStream = media.streams.firstWhereOrNull((s) => s.isAudioOnly);
+    }
+    final downloadUrl = effectiveStream?.url ?? media.downloadUrl;
+
     final container = resolveMediaContainer(
       media: media,
-      activeStream: activeStream,
+      activeStream: effectiveStream,
       isAudio: isAudio,
       defaultAudioType: defaultAudioType.value,
       downloadUrl: downloadUrl,
