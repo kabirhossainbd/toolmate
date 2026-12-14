@@ -69,18 +69,23 @@ class HiveBootstrap {
   }
 
   static Future<void> _openAll() async {
-    // Open lightweight settings & profile first, then remaining boxes in parallel.
+    // Open only essential settings & profile boxes immediately so cold start
+    // finishes fast; secondary feature boxes open lazily in the background.
     await Future.wait([
       _open(AppConstants.boxAppSettings),
       _openTyped<UserProfileModel>(AppConstants.boxUserProfile),
     ]);
-    await Future.wait([
-      _open(AppConstants.boxNotes),
-      _open(AppConstants.boxClipboard),
-      _openTyped<VideoModel>(AppConstants.boxVideoHistory),
-      _openTyped<NotificationModel>(AppConstants.boxNotifications)
-          .catchError((e) => debugPrint('notifications box skipped: $e')),
-    ]);
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 1200), () async {
+        await Future.wait([
+          _openTyped<VideoModel>(AppConstants.boxVideoHistory),
+          _open(AppConstants.boxNotes),
+          _open(AppConstants.boxClipboard),
+          _openTyped<NotificationModel>(AppConstants.boxNotifications)
+              .catchError((e) => debugPrint('notifications box skipped: $e')),
+        ]);
+      }),
+    );
   }
 
   static void _registerAdapters() {

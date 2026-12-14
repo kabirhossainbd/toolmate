@@ -135,48 +135,52 @@ class _CustomAnimatedLoaderState extends State<CustomAnimatedLoader>
 
   @override
   Widget build(BuildContext context) {
+    final coreBadge = Container(
+      width: widget.size * 0.54,
+      height: widget.size * 0.54,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppUi.accentGradient(widget.color),
+      ),
+      child: Icon(
+        widget.icon,
+        color: Colors.white,
+        size: widget.size * 0.28,
+      ),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final t = _controller.value;
-            final pulse = 0.88 + 0.14 * math.sin(t * 2 * math.pi);
-            return SizedBox(
-              width: widget.size,
-              height: widget.size,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: Size.square(widget.size),
-                    painter: _OrbitalLoaderPainter(
-                      progress: t,
-                      color: widget.color,
-                    ),
-                  ),
-                  Transform.scale(
-                    scale: pulse,
-                    child: Container(
-                      width: widget.size * 0.54,
-                      height: widget.size * 0.54,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: AppUi.accentGradient(widget.color),
-                        boxShadow: AppUi.softGlow(widget.color, opacity: 0.35),
-                      ),
-                      child: Icon(
-                        widget.icon,
-                        color: Colors.white,
-                        size: widget.size * 0.28,
+        RepaintBoundary(
+          child: SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: AnimatedBuilder(
+              animation: _controller,
+              child: coreBadge,
+              builder: (context, child) {
+                final t = _controller.value;
+                final pulse = 0.90 + 0.10 * math.sin(t * 2 * math.pi);
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      size: Size.square(widget.size),
+                      painter: _OrbitalLoaderPainter(
+                        progress: t,
+                        color: widget.color,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          },
+                    Transform.scale(
+                      scale: pulse,
+                      child: child,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
         if (widget.label != null) ...[
           const SizedBox(height: 12),

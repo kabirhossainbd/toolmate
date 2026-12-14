@@ -134,7 +134,7 @@ class _DownloaderDownloadsTabState extends State<DownloaderDownloadsTab> {
             ),
             child: MotionProgressBar(
               progress: p,
-              indeterminate: total <= 0 && received > 0,
+              indeterminate: total <= 0,
               icon: Icons.downloading_rounded,
               leadingText: controller.downloadStatusText.value,
               trailingText: trail,

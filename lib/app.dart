@@ -10,6 +10,7 @@ import 'core/settings/app_settings_controller.dart';
 import 'core/settings/app_translations.dart';
 import 'core/theme.dart';
 import 'features/notification_history/notification_history_controller.dart';
+import 'features/video_downloader/download_notification_service.dart';
 import 'features/video_downloader/video_downloader_controller.dart';
 import 'routes/app_pages.dart';
 
@@ -53,10 +54,16 @@ class _MyAppState extends State<MyApp> {
       dl.loadHistoryOnBoot();
     }
     // Defer notification history indexing slightly so initial Home frames stay snappy.
-    Future<void>.delayed(const Duration(milliseconds: 600), () {
+    Future<void>.delayed(const Duration(milliseconds: 1400), () async {
       if (!Get.isRegistered<NotificationHistoryController>()) {
         Get.put(NotificationHistoryController(), permanent: true);
       }
+      await DownloadNotificationService.instance.ensureInitialized();
+      if (DownloadNotificationService.instance.hasPendingLaunch &&
+          !Get.isRegistered<VideoDownloaderController>()) {
+        Get.put(VideoDownloaderController(), permanent: true);
+      }
+      DownloadNotificationService.instance.consumePendingLaunch();
     });
   }
 

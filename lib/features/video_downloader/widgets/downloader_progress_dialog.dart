@@ -26,6 +26,7 @@ void showDownloadingDialog(
         final total = controller.downloadTotalBytes.value;
         final speed = controller.downloadSpeedMBps.value;
         final statusText = controller.downloadStatusText.value;
+        final isPaused = controller.isPaused.value;
         final media = controller.selectedMedia.value;
         final isImage = media?.isImageLike ?? false;
         final isGif = media?.kind == MediaKind.gif;
@@ -34,7 +35,9 @@ void showDownloadingDialog(
         final sizeLabel = total > 0
             ? '${controller.formatBytes(received)} / ${controller.formatBytes(total)}'
             : controller.formatBytes(received);
-        final speedLabel = speed > 0.05 ? '${speed.toStringAsFixed(1)} MB/s' : '';
+        final speedLabel = isPaused
+            ? 'Paused'
+            : (speed > 0.05 ? '${speed.toStringAsFixed(1)} MB/s' : '');
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -43,19 +46,23 @@ void showDownloadingDialog(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  isImage
-                      ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
-                      : (isAudio
-                          ? Icons.audiotrack_rounded
-                          : Icons.downloading_rounded),
-                  color: _kBlue,
+                  isPaused
+                      ? Icons.pause_circle_outline_rounded
+                      : (isImage
+                          ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
+                          : (isAudio
+                              ? Icons.audiotrack_rounded
+                              : Icons.downloading_rounded)),
+                  color: isPaused ? Colors.amber.shade700 : _kBlue,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  isImage
-                      ? (isGif ? 'Downloading GIF' : 'Downloading Image')
-                      : (isAudio ? 'Downloading Audio' : 'Downloading Media'),
+                  isPaused
+                      ? 'Download Paused'
+                      : (isImage
+                          ? (isGif ? 'Downloading GIF' : 'Downloading Image')
+                          : (isAudio ? 'Downloading Audio' : 'Downloading Media')),
                   style: openSansBold.copyWith(
                     color: Theme.of(context).brightness == Brightness.dark
                         ? Colors.white
@@ -70,12 +77,14 @@ void showDownloadingDialog(
             // ── Custom Circular Motion Progress Ring ──────────────────────────
             MotionCircularProgress(
               progress: progress,
-              color: _kBlue,
-              icon: isImage
-                  ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
-                  : (isAudio
-                      ? Icons.music_note_rounded
-                      : Icons.arrow_downward_rounded),
+              color: isPaused ? Colors.amber.shade700 : _kBlue,
+              icon: isPaused
+                  ? Icons.pause_rounded
+                  : (isImage
+                      ? (isGif ? Icons.gif_box_rounded : Icons.image_rounded)
+                      : (isAudio
+                          ? Icons.music_note_rounded
+                          : Icons.arrow_downward_rounded)),
               subtitle: speedLabel.isNotEmpty ? speedLabel : 'Active',
             ),
             const SizedBox(height: 20),
@@ -83,45 +92,101 @@ void showDownloadingDialog(
             // ── Smooth Shimmering Linear Progress Bar ─────────────────────────
             MotionProgressBar(
               progress: progress,
-              indeterminate: total <= 0 && received > 0,
-              color: _kBlue,
+              indeterminate: !isPaused && total <= 0,
+              color: isPaused ? Colors.amber.shade700 : _kBlue,
               height: 8,
-              icon: Icons.bolt_rounded,
+              icon: isPaused ? Icons.pause_rounded : Icons.bolt_rounded,
               leadingText: statusText,
               trailingText: sizeLabel,
             ),
             const SizedBox(height: 20),
 
-            // Cancel Button (actually cancels Dio request & cleans temp file)
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  side: BorderSide(
-                    color: Colors.redAccent.withValues(alpha: 0.45),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+            // Pause/Resume + Cancel Actions
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: BorderSide(
+                        color: (isPaused ? Colors.green : _kBlue)
+                            .withValues(alpha: 0.45),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      if (isPaused) {
+                        controller.resumeDownload();
+                      } else {
+                        controller.pauseDownload();
+                      }
+                    },
+                    icon: Icon(
+                      isPaused
+                          ? Icons.play_arrow_rounded
+                          : Icons.pause_rounded,
+                      color: isPaused ? Colors.green : _kBlue,
+                      size: 18,
+                    ),
+                    label: Text(
+                      isPaused ? 'Resume' : 'Pause',
+                      style: openSansSemiBold.copyWith(
+                        color: isPaused ? Colors.green : _kBlue,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
                 ),
-                onPressed: () {
-                  controller.cancelDownload();
-                  if (Get.isDialogOpen ?? false) {
-                    Get.back();
-                  }
-                },
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Colors.redAccent,
-                  size: 18,
-                ),
-                label: Text(
-                  'Cancel Download',
-                  style: openSansSemiBold.copyWith(
-                    color: Colors.redAccent,
-                    fontSize: 13,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: BorderSide(
+                        color: Colors.redAccent.withValues(alpha: 0.45),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      controller.cancelDownload();
+                      if (Get.isDialogOpen ?? false) {
+                        Get.back();
+                      }
+                    },
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.redAccent,
+                      size: 18,
+                    ),
+                    label: Text(
+                      'Cancel',
+                      style: openSansSemiBold.copyWith(
+                        color: Colors.redAccent,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () {
+                if (Get.isDialogOpen ?? false) {
+                  Get.back();
+                }
+              },
+              child: Text(
+                'Continue in Background',
+                style: openSansMedium.copyWith(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white60
+                      : Colors.black54,
+                  fontSize: 12.5,
                 ),
               ),
             ),

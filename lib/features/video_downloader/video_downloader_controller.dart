@@ -13,15 +13,18 @@ import 'video_player_screen.dart';
 import 'audio_player_screen.dart';
 import 'image_viewer_screen.dart';
 import 'social_media_service.dart';
+import 'download_notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:storage_space/storage_space.dart';
 import '../../core/app_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/hive_bootstrap.dart';
 import '../../core/style.dart';
+import '../../routes/app_routes.dart';
 import 'widgets/downloader_motion_widgets.dart';
 
-class VideoDownloaderController extends GetxController {
+class VideoDownloaderController extends GetxController
+    with WidgetsBindingObserver {
   /// Current Tab Navigation Index (0: Links/Home, 1: Downloads, 2: Music).
   final currentTab = 0.obs;
 
@@ -83,12 +86,30 @@ class VideoDownloaderController extends GetxController {
 
   final isFetching = false.obs;
   final isDownloading = false.obs;
+  final isPaused = false.obs;
   final downloadProgress = 0.0.obs;
   final downloadReceivedBytes = 0.obs;
   final downloadTotalBytes = 0.obs;
   final downloadSpeedMBps = 0.0.obs;
   final downloadStatusText = 'Connecting...'.obs;
+  final activeDownloadTitle = ''.obs;
+  final errorMessage = ''.obs;
   dio.CancelToken? _downloadCancelToken;
+  bool _pauseRequested = false;
+  bool _usingNativeDownload = false;
+  Completer<Map<String, dynamic>?>? _nativeDownloadCompleter;
+
+  ResolvedMedia? _activeMedia;
+  StreamOption? _activeStream;
+  String? _activeDownloadUrl;
+  String? _activeSavePath;
+  String? _activeSaveDir;
+  String? _activeBaseName;
+  int? _activeStamp;
+  String? _activeFileName;
+  bool _activeIsAudio = false;
+  bool _activeIsImage = false;
+  bool _activeOpenOnComplete = false;
 
   /// Batch download state
   final isBatchDownloading = false.obs;
@@ -174,15 +195,136 @@ class VideoDownloaderController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     if (HiveBootstrap.ready) {
       reloadPreferences();
       loadHistoryOnBoot();
     }
-    // Delay disk/platform storage scans so app cold start renders immediately.
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
+    // Delay disk/platform storage scans and notification channel setup so
+    // initial /home render never blocks the Android UI thread.
+    Future<void>.delayed(const Duration(milliseconds: 1000), () {
       if (isClosed) return;
+      unawaited(_initDownloadNotifications());
       calculateStorageUsage();
       calculateCacheSize();
+    });
+  }
+
+  Future<void> _initDownloadNotifications() async {
+    final service = DownloadNotificationService.instance;
+    service.onNativeStateChanged = _handleNativeDownloadState;
+    service.onOpenCompletedMedia = _openMediaFromNotification;
+    service.onOpenDownloaderScreen = _openDownloaderFromNotification;
+    await service.ensureInitialized();
+    await _syncFromNativeService();
+    service.consumePendingLaunch();
+  }
+
+  void _openDownloaderFromNotification() {
+    unawaited(_syncFromNativeService());
+    if (Get.key.currentState == null) return;
+    if (Get.currentRoute != Routes.videoDownloader) {
+      Get.toNamed(Routes.videoDownloader);
+    }
+  }
+
+  Future<void> _syncFromNativeService() async {
+    if (!Platform.isAndroid) return;
+    final service = DownloadNotificationService.instance;
+
+    // Import any downloads that completed while the app was closed/swiped away.
+    final pendingCompleted = await service.consumePendingCompleted();
+    if (pendingCompleted.isNotEmpty) {
+      await _importNativeCompleted(pendingCompleted);
+    }
+
+    // Restore live progress UI if a download is currently running or paused.
+    final activeState = await service.getNativeDownloadState();
+    if (activeState != null) {
+      _usingNativeDownload = true;
+      _handleNativeDownloadState(activeState);
+    }
+  }
+
+  Future<void> _importNativeCompleted(
+    List<DownloadNotificationPayload> items,
+  ) async {
+    final box = await _getHistoryBox();
+    if (box == null) return;
+    var addedAny = false;
+    for (final item in items) {
+      final alreadySaved = box.values.any((v) => v.savePath == item.savePath);
+      if (!alreadySaved) {
+        await box.add(item.toVideoModel());
+        addedAny = true;
+      }
+    }
+    if (addedAny) {
+      await _loadHistory();
+      unawaited(calculateStorageUsage());
+      unawaited(calculateCacheSize());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !isClosed) {
+      unawaited(_syncFromNativeService());
+    }
+  }
+
+  void _handleNativeDownloadState(Map<String, dynamic> state) {
+    final status = (state['status'] ?? '').toString();
+    final received = (state['received'] as num?)?.toInt() ?? 0;
+    final total = (state['total'] as num?)?.toInt() ?? 0;
+    final speed = (state['speedMBps'] as num?)?.toDouble() ?? 0.0;
+    final statusText = (state['statusText'] ?? '').toString();
+    final title = (state['title'] ?? '').toString();
+    if (title.isNotEmpty) {
+      activeDownloadTitle.value = title;
+    }
+
+    downloadReceivedBytes.value = received;
+    if (total > 0) {
+      downloadTotalBytes.value = total;
+      downloadProgress.value = (received / total).clamp(0.0, 1.0);
+    }
+    downloadSpeedMBps.value = speed;
+    if (statusText.isNotEmpty) {
+      downloadStatusText.value = statusText;
+    }
+
+    if (status == 'downloading') {
+      isDownloading.value = true;
+      isPaused.value = false;
+    } else if (status == 'paused') {
+      isDownloading.value = false;
+      isPaused.value = true;
+    } else if (status == 'completed' || status == 'cancelled' || status == 'error') {
+      isDownloading.value = false;
+      isPaused.value = false;
+      _usingNativeDownload = false;
+      final completer = _nativeDownloadCompleter;
+      if (completer != null && !completer.isCompleted) {
+        completer.complete(state);
+      }
+    }
+  }
+
+  void _openMediaFromNotification(DownloadNotificationPayload payload) {
+    final existing = downloadHistory.firstWhereOrNull(
+      (v) => v.savePath == payload.savePath,
+    );
+    final target = existing ?? payload.toVideoModel();
+    if (Get.key.currentState != null &&
+        Get.currentRoute != Routes.videoDownloader) {
+      Get.toNamed(Routes.videoDownloader);
+    }
+    changeTab(1);
+    Future<void>.delayed(const Duration(milliseconds: 160), () {
+      if (!isClosed && Get.key.currentState != null) {
+        openMedia(target);
+      }
     });
   }
 
@@ -361,6 +503,7 @@ class VideoDownloaderController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     _autoFetchDebounce?.cancel();
     textEditingController.dispose();
     super.onClose();
@@ -446,6 +589,10 @@ class VideoDownloaderController extends GetxController {
     }
   }
 
+  void clearError() {
+    errorMessage.value = '';
+  }
+
   void clearPreview() {
     _lastResolvedUrl = '';
     currentVideo.value = null;
@@ -477,14 +624,16 @@ class VideoDownloaderController extends GetxController {
     final trimmed = url.trim();
     final parsedUri = Uri.tryParse(trimmed);
     if (trimmed.isEmpty || parsedUri == null || !parsedUri.hasScheme) {
-      Get.snackbar('Error', 'Please enter a valid URL');
+      errorMessage.value = 'Please enter a valid URL';
       return;
     }
     if (isFetching.value && trimmed == _lastResolvedUrl) return;
 
     _autoFetchDebounce?.cancel();
+    errorMessage.value = '';
     isFetching.value = true;
     clearPreview();
+    unawaited(DownloadNotificationService.instance.acquireFetchWakeLock());
 
     try {
       final result = await _social.resolve(
@@ -495,10 +644,8 @@ class VideoDownloaderController extends GetxController {
         audioFormat: defaultAudioType.value,
       );
       if (!result.isSuccess) {
-        Get.snackbar(
-          'Error',
-          result.error ?? 'Failed to fetch media from this link.',
-        );
+        errorMessage.value =
+            result.error ?? 'Failed to fetch media from this link.';
         return;
       }
 
@@ -514,22 +661,105 @@ class VideoDownloaderController extends GetxController {
         );
       }
     } catch (_) {
-      Get.snackbar('Error', 'An unexpected error occurred.');
+      errorMessage.value =
+          'Could not fetch media. Check your connection and try again.';
     } finally {
+      unawaited(DownloadNotificationService.instance.releaseFetchWakeLock());
       isFetching.value = false;
     }
   }
 
+  void pauseDownload() {
+    if (!isDownloading.value || isPaused.value) return;
+    if (_usingNativeDownload && Platform.isAndroid) {
+      isDownloading.value = false;
+      isPaused.value = true;
+      downloadSpeedMBps.value = 0.0;
+      downloadStatusText.value = 'Paused';
+      unawaited(DownloadNotificationService.instance.pauseNativeDownload());
+      return;
+    }
+    _pauseRequested = true;
+    if (_downloadCancelToken != null && !_downloadCancelToken!.isCancelled) {
+      _downloadCancelToken!.cancel('Paused by user');
+    }
+    isDownloading.value = false;
+    isPaused.value = true;
+    downloadSpeedMBps.value = 0.0;
+    downloadStatusText.value = 'Paused';
+  }
+
+  void resumeDownload() {
+    if (!isPaused.value) return;
+    if (_usingNativeDownload && Platform.isAndroid) {
+      isPaused.value = false;
+      isDownloading.value = true;
+      downloadStatusText.value = 'Resuming download...';
+      unawaited(DownloadNotificationService.instance.resumeNativeDownload());
+      return;
+    }
+    if (_activeMedia == null) return;
+    isPaused.value = false;
+    _pauseRequested = false;
+    selectedMedia.value = _activeMedia;
+    unawaited(
+      downloadVideo(
+        customStream: _activeStream,
+        openOnComplete: _activeOpenOnComplete,
+        isResumeAttempt: true,
+      ),
+    );
+  }
+
   void cancelDownload() {
+    if (_usingNativeDownload && Platform.isAndroid) {
+      _usingNativeDownload = false;
+      isPaused.value = false;
+      isDownloading.value = false;
+      downloadProgress.value = 0.0;
+      downloadReceivedBytes.value = 0;
+      downloadTotalBytes.value = 0;
+      downloadSpeedMBps.value = 0.0;
+      downloadStatusText.value = 'Cancelled';
+      unawaited(DownloadNotificationService.instance.cancelNativeDownload());
+      return;
+    }
+    _pauseRequested = false;
+    errorMessage.value = '';
+    isPaused.value = false;
     if (_downloadCancelToken != null && !_downloadCancelToken!.isCancelled) {
       _downloadCancelToken!.cancel('Cancelled by user');
     }
+    final partialPath = _activeSavePath;
+    if (partialPath != null && partialPath.isNotEmpty) {
+      final partial = File(partialPath);
+      if (partial.existsSync()) {
+        try {
+          partial.deleteSync();
+        } catch (_) {}
+      }
+    }
+    _clearActiveDownloadSession();
     isDownloading.value = false;
     downloadProgress.value = 0.0;
     downloadReceivedBytes.value = 0;
     downloadTotalBytes.value = 0;
     downloadSpeedMBps.value = 0.0;
     downloadStatusText.value = 'Cancelled';
+  }
+
+  void _clearActiveDownloadSession() {
+    _activeMedia = null;
+    _activeStream = null;
+    _activeDownloadUrl = null;
+    _activeSavePath = null;
+    _activeSaveDir = null;
+    _activeBaseName = null;
+    _activeStamp = null;
+    _activeFileName = null;
+    _activeIsAudio = false;
+    _activeIsImage = false;
+    _activeOpenOnComplete = false;
   }
 
   static const Set<String> _imageExtensions = {
@@ -561,6 +791,18 @@ class VideoDownloaderController extends GetxController {
   }
 
   /// Resolves the output container extension without forcing `.mp4` on images, GIFs, or Audio.
+  /// Extracts total byte size from an HTTP `Content-Range` header such as
+  /// `bytes 1024-4095/8192`. Returns `null` if unknown or `*`.
+  static int? parseContentRangeTotal(String? contentRange) {
+    if (contentRange == null || contentRange.isEmpty) return null;
+    final slashIdx = contentRange.lastIndexOf('/');
+    if (slashIdx < 0 || slashIdx == contentRange.length - 1) return null;
+    final totalStr = contentRange.substring(slashIdx + 1).trim();
+    if (totalStr == '*') return null;
+    final parsed = int.tryParse(totalStr);
+    return (parsed != null && parsed > 0) ? parsed : null;
+  }
+
   static String resolveMediaContainer({
     required ResolvedMedia media,
     required StreamOption? activeStream,
@@ -712,23 +954,32 @@ class VideoDownloaderController extends GetxController {
     StreamOption? customStream,
     bool openOnComplete = false,
     bool isRetryAttempt = false,
+    bool isResumeAttempt = false,
   }) async {
-    final media = selectedMedia.value;
+    final media = isResumeAttempt
+        ? (_activeMedia ?? selectedMedia.value)
+        : selectedMedia.value;
     if (media == null) return null;
-    if (!(await _requestPermissions())) return null;
+    if (!isResumeAttempt && !(await _requestPermissions())) return null;
 
-    final activeStream = customStream ?? selectedStream.value;
-    final isImage = media.isImageLike;
-    final isAudio = !isImage &&
-        (activeStream?.isAudioOnly == true ||
-            selectedFormat.value == 'audio' ||
-            media.isAudio);
+    final activeStream = isResumeAttempt
+        ? (_activeStream ?? customStream ?? selectedStream.value)
+        : (customStream ?? selectedStream.value);
+    final isImage = isResumeAttempt ? _activeIsImage : media.isImageLike;
+    final isAudio = isResumeAttempt
+        ? _activeIsAudio
+        : (!isImage &&
+            (activeStream?.isAudioOnly == true ||
+                selectedFormat.value == 'audio' ||
+                media.isAudio));
 
     StreamOption? effectiveStream = activeStream;
     if (isAudio && (effectiveStream == null || !effectiveStream.isAudioOnly)) {
       effectiveStream = media.streams.firstWhereOrNull((s) => s.isAudioOnly);
     }
-    final downloadUrl = effectiveStream?.url ?? media.downloadUrl;
+    final downloadUrl = isResumeAttempt
+        ? (_activeDownloadUrl ?? effectiveStream?.url ?? media.downloadUrl)
+        : (effectiveStream?.url ?? media.downloadUrl);
 
     final container = resolveMediaContainer(
       media: media,
@@ -738,66 +989,249 @@ class VideoDownloaderController extends GetxController {
       downloadUrl: downloadUrl,
     );
 
+    _pauseRequested = false;
+    errorMessage.value = '';
+    isPaused.value = false;
     isDownloading.value = true;
-    downloadProgress.value = 0.0;
-    downloadReceivedBytes.value = 0;
-    downloadTotalBytes.value = activeStream?.sizeBytes ?? 0;
+    activeDownloadTitle.value = media.title;
+    if (!isResumeAttempt) {
+      downloadProgress.value = 0.0;
+      downloadReceivedBytes.value = 0;
+      downloadTotalBytes.value = activeStream?.sizeBytes ?? 0;
+    }
     downloadSpeedMBps.value = 0.0;
-    downloadStatusText.value = 'Connecting to server...';
+    downloadStatusText.value = isResumeAttempt
+        ? 'Resuming download...'
+        : 'Connecting to server...';
 
     final cancelToken = dio.CancelToken();
     _downloadCancelToken = cancelToken;
     String? savePath;
 
     try {
-      final saveDir = await _getPublicSaveDirectory(
-        isAudio: isAudio,
-        isImage: isImage,
-      );
+      final saveDir = isResumeAttempt && _activeSaveDir != null
+          ? _activeSaveDir!
+          : await _getPublicSaveDirectory(
+              isAudio: isAudio,
+              isImage: isImage,
+            );
       final safeName = media.filename
           .replaceAll(RegExp(r'[^\w.\-]'), '_')
           .replaceAll(RegExp(r'_+'), '_');
-      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final stamp = isResumeAttempt && _activeStamp != null
+          ? _activeStamp!
+          : DateTime.now().millisecondsSinceEpoch;
       final rawBase =
           safeName.contains('.') ? safeName.split('.').first : safeName;
-      final baseName = rawBase.isEmpty ? 'media' : rawBase;
-      final fileName = '${baseName}_$stamp.$container';
-      var finalPath = '$saveDir/$fileName';
+      final baseName = isResumeAttempt && _activeBaseName != null
+          ? _activeBaseName!
+          : (rawBase.isEmpty ? 'media' : rawBase);
+      var fileName = isResumeAttempt && _activeFileName != null
+          ? _activeFileName!
+          : '${baseName}_$stamp.$container';
+      var finalPath = isResumeAttempt && _activeSavePath != null
+          ? _activeSavePath!
+          : '$saveDir/$fileName';
       savePath = finalPath;
 
-      var lastTick = DateTime.now();
-      var lastBytes = 0;
+      _activeMedia = media;
+      _activeStream = effectiveStream;
+      _activeDownloadUrl = downloadUrl;
+      _activeSavePath = finalPath;
+      _activeSaveDir = saveDir;
+      _activeBaseName = baseName;
+      _activeStamp = stamp;
+      _activeFileName = fileName;
+      _activeIsAudio = isAudio;
+      _activeIsImage = isImage;
+      _activeOpenOnComplete = openOnComplete;
+
+      if (Platform.isAndroid && !isResumeAttempt) {
+        final displayTitle = activeStream != null
+            ? '${media.title} [${activeStream.qualityLabel}]'
+            : media.title;
+        final mediaTypeString = isAudio ? 'audio' : media.kind.name;
+        final musicCopyPath = isAudio
+            ? '/storage/emulated/0/Music/Toolmate/$fileName'
+            : null;
+        final completer = Completer<Map<String, dynamic>?>();
+        _nativeDownloadCompleter = completer;
+
+        final started = await DownloadNotificationService.instance.startNativeDownload(
+          url: downloadUrl,
+          savePath: finalPath,
+          musicCopyPath: musicCopyPath,
+          title: displayTitle,
+          sourceUrl: media.sourceUrl,
+          thumbnailUrl: media.thumbnailUrl,
+          mediaType: mediaTypeString,
+          platform: media.platform,
+          headers: _buildDownloadHeaders(media.platform, downloadUrl),
+          isImage: isImage,
+          isAudio: isAudio,
+          totalBytes: effectiveStream?.sizeBytes ?? activeStream?.sizeBytes ?? 0,
+        );
+
+        if (started) {
+          _usingNativeDownload = true;
+          final state = await completer.future;
+          _nativeDownloadCompleter = null;
+          _usingNativeDownload = false;
+
+          final status = (state?['status'] ?? '').toString();
+          if (status == 'completed') {
+            final savedPath = (state?['savePath'] ?? finalPath).toString();
+            // Clear pending list so _syncFromNativeService won't re-add it.
+            await DownloadNotificationService.instance.consumePendingCompleted();
+            final completed = VideoModel(
+              url: media.sourceUrl,
+              title: displayTitle,
+              thumbnailUrl: media.thumbnailUrl,
+              savePath: savedPath,
+              downloadDate: DateTime.now(),
+              mediaType: mediaTypeString,
+              platform: media.platform,
+            );
+            final box = await _getHistoryBox();
+            if (box != null && !box.values.any((v) => v.savePath == savedPath)) {
+              await box.add(completed);
+            }
+            await _loadHistory();
+            unawaited(calculateStorageUsage());
+            unawaited(calculateCacheSize());
+            clearPreview();
+            urlController.value = '';
+            textEditingController.clear();
+            changeTab(1);
+            _clearActiveDownloadSession();
+            if (openOnComplete) {
+              openMedia(completed);
+            }
+            return completed;
+          } else if (status == 'cancelled') {
+            _clearActiveDownloadSession();
+            Get.snackbar('Cancelled', 'Download cancelled.');
+            return null;
+          } else {
+            final errCode = (state?['errorCode'] as num?)?.toInt();
+            if (errCode == 403 && !isRetryAttempt && media.sourceUrl.isNotEmpty) {
+              downloadStatusText.value = 'Refreshing expired link...';
+              final freshResult = await _social.resolve(media.sourceUrl);
+              if (freshResult.isSuccess && freshResult.items.isNotEmpty) {
+                selectMedia(freshResult.items.first);
+                return await downloadVideo(
+                  customStream: customStream,
+                  openOnComplete: openOnComplete,
+                  isRetryAttempt: true,
+                );
+              }
+            }
+            _clearActiveDownloadSession();
+            if (Get.isDialogOpen ?? false) {
+              Get.back();
+            }
+            errorMessage.value = errCode == 403
+                ? 'Download Failed (HTTP 403): Link expired or post restricted. Try refreshing or re-pasting the link.'
+                : (errCode == 404
+                    ? 'Download Failed (HTTP 404): Media file not found on server.'
+                    : 'Download Failed: Network error or connection refused by server.');
+            return null;
+          }
+        }
+        _nativeDownloadCompleter = null;
+      }
+
+      final partialFile = File(finalPath);
+      final existingBytes =
+          isResumeAttempt && partialFile.existsSync() ? partialFile.lengthSync() : 0;
+
+      final headers = <String, dynamic>{
+        ..._buildDownloadHeaders(media.platform, downloadUrl),
+        if (existingBytes > 0) 'Range': 'bytes=$existingBytes-',
+      };
 
       final dlDio = dio.Dio();
-      final response = await dlDio.download(
+      final response = await dlDio.get<dio.ResponseBody>(
         downloadUrl,
-        finalPath,
         cancelToken: cancelToken,
-        onReceiveProgress: (received, total) {
-          downloadReceivedBytes.value = received;
-          if (total > 0) {
-            downloadTotalBytes.value = total;
-            downloadProgress.value = (received / total).clamp(0.0, 1.0);
-          }
-          final now = DateTime.now();
-          final elapsedMs = now.difference(lastTick).inMilliseconds;
-          if (elapsedMs >= 350) {
-            final deltaBytes = received - lastBytes;
-            downloadSpeedMBps.value =
-                (deltaBytes / (1024 * 1024)) / (elapsedMs / 1000.0);
-            lastTick = now;
-            lastBytes = received;
-          }
-          downloadStatusText.value = isAudio
-              ? 'Downloading audio track...'
-              : 'Downloading ${activeStream?.qualityLabel ?? (isImage ? "image" : "media")}...';
-        },
         options: dio.Options(
-          headers: _buildDownloadHeaders(media.platform, downloadUrl),
+          responseType: dio.ResponseType.stream,
+          headers: headers,
           followRedirects: true,
           validateStatus: (s) => s != null && s < 400,
         ),
       );
+
+      final isPartialResponse =
+          response.statusCode == 206 && existingBytes > 0;
+      var received = isPartialResponse ? existingBytes : 0;
+      final contentLength =
+          int.tryParse(response.headers.value(dio.Headers.contentLengthHeader) ?? '') ??
+              0;
+      final contentRangeTotal = parseContentRangeTotal(
+        response.headers.value('content-range'),
+      );
+      var total = contentRangeTotal ??
+          (isPartialResponse
+              ? (contentLength > 0
+                  ? existingBytes + contentLength
+                  : downloadTotalBytes.value)
+              : (contentLength > 0
+                  ? contentLength
+                  : (activeStream?.sizeBytes ?? 0)));
+
+      downloadReceivedBytes.value = received;
+      if (total > 0) {
+        downloadTotalBytes.value = total;
+        downloadProgress.value = (received / total).clamp(0.0, 1.0);
+      }
+
+      final raf = await partialFile.open(
+        mode: isPartialResponse ? FileMode.append : FileMode.write,
+      );
+      var lastTick = DateTime.now();
+      var lastBytes = received;
+
+      try {
+        final stream = response.data?.stream;
+        if (stream != null) {
+          await for (final chunk in stream) {
+            if (cancelToken.isCancelled) break;
+            await raf.writeFrom(chunk);
+            received += chunk.length;
+            downloadReceivedBytes.value = received;
+            if (total > 0) {
+              downloadTotalBytes.value = total;
+              downloadProgress.value = (received / total).clamp(0.0, 1.0);
+            }
+            final now = DateTime.now();
+            final elapsedMs = now.difference(lastTick).inMilliseconds;
+            if (elapsedMs >= 350) {
+              final deltaBytes = received - lastBytes;
+              downloadSpeedMBps.value =
+                  (deltaBytes / (1024 * 1024)) / (elapsedMs / 1000.0);
+              lastTick = now;
+              lastBytes = received;
+            }
+            downloadStatusText.value = isAudio
+                ? 'Downloading audio track...'
+                : 'Downloading ${activeStream?.qualityLabel ?? (isImage ? "image" : "media")}...';
+          }
+        }
+      } finally {
+        await raf.flush();
+        await raf.close();
+      }
+
+      if (cancelToken.isCancelled) {
+        if (_pauseRequested) {
+          return null;
+        }
+        throw dio.DioException.requestCancelled(
+          requestOptions: response.requestOptions,
+          reason: cancelToken.cancelError ?? 'Cancelled by user',
+        );
+      }
 
       if (isImage) {
         final ctExt = imageExtensionFromContentType(
@@ -812,6 +1246,7 @@ class VideoDownloaderController extends GetxController {
               final renamed = await File(finalPath).rename(renamedPath);
               finalPath = renamed.path;
               savePath = finalPath;
+              fileName = renamedPath.split('/').last;
             } catch (_) {}
           }
         }
@@ -865,16 +1300,21 @@ class VideoDownloaderController extends GetxController {
         urlController.value = '';
         textEditingController.clear();
         changeTab(1);
+        _clearActiveDownloadSession();
         if (openOnComplete) {
           openMedia(completed);
         }
         return completed;
       } else {
-        Get.snackbar('Error', 'Failed to save media.');
+        _clearActiveDownloadSession();
+        errorMessage.value = 'Failed to save media to device storage.';
         return null;
       }
     } on dio.DioException catch (e) {
       if (dio.CancelToken.isCancel(e)) {
+        if (_pauseRequested) {
+          return null;
+        }
         if (savePath != null) {
           final partial = File(savePath);
           if (await partial.exists()) {
@@ -883,6 +1323,7 @@ class VideoDownloaderController extends GetxController {
             } catch (_) {}
           }
         }
+        _clearActiveDownloadSession();
         Get.snackbar('Cancelled', 'Download cancelled.');
         return null;
       }
@@ -904,6 +1345,7 @@ class VideoDownloaderController extends GetxController {
       }
 
       Get.log('Download error: $e');
+      _clearActiveDownloadSession();
 
       if (Get.isDialogOpen ?? false) {
         Get.back();
@@ -911,31 +1353,23 @@ class VideoDownloaderController extends GetxController {
 
       final status = e.response?.statusCode;
       if (status == 403) {
-        Get.snackbar(
-          'Download Failed (HTTP 403)',
-          'Link expired or post restricted. Try refreshing or re-pasting the link.',
-          duration: const Duration(seconds: 4),
-        );
+        errorMessage.value =
+            'Download Failed (HTTP 403): Link expired or post restricted. Try refreshing or re-pasting the link.';
       } else if (status == 404) {
-        Get.snackbar(
-          'Download Failed (HTTP 404)',
-          'Media file not found on server.',
-          duration: const Duration(seconds: 4),
-        );
+        errorMessage.value =
+            'Download Failed (HTTP 404): Media file not found on server.';
       } else {
-        Get.snackbar(
-          'Download Failed',
-          'Network error or connection refused by server.',
-          duration: const Duration(seconds: 4),
-        );
+        errorMessage.value =
+            'Download Failed: Network error or connection refused by server.';
       }
       return null;
     } catch (e) {
       Get.log('Download error: $e');
+      _clearActiveDownloadSession();
       if (Get.isDialogOpen ?? false) {
         Get.back();
       }
-      Get.snackbar('Download Failed', 'Failed to download media.');
+      errorMessage.value = 'Failed to download media.';
       return null;
     } finally {
       if (identical(_downloadCancelToken, cancelToken)) {
@@ -1106,6 +1540,14 @@ class VideoDownloaderController extends GetxController {
   }
 
   Future<bool> _requestPermissions() async {
+    if (Platform.isAndroid && isNotificationsEnabled.value) {
+      try {
+        final notifStatus = await Permission.notification.status;
+        if (!notifStatus.isGranted && !notifStatus.isPermanentlyDenied) {
+          await Permission.notification.request();
+        }
+      } catch (_) {}
+    }
     if (!saveToGallery.value) return true;
     bool isGranted = false;
     bool isPermanentlyDenied = false;

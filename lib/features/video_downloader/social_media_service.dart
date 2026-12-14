@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
@@ -96,7 +98,52 @@ class MediaResolveResult {
 
 /// Resolves downloadable media from social platforms via Cobalt + native extractors.
 class SocialMediaService {
-  SocialMediaService({Dio? dio}) : _dio = dio ?? Dio();
+  SocialMediaService({Dio? dio})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 8),
+                sendTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 18),
+              ),
+            );
+
+  /// Races multiple resolver futures concurrently and returns the first
+  /// [MediaResolveResult] where `isSuccess == true`. If all complete without
+  /// success, returns the last non-null result (so its error message is kept).
+  static Future<MediaResolveResult?> raceResolvers(
+    List<Future<MediaResolveResult?>> futures,
+  ) async {
+    if (futures.isEmpty) return null;
+    final completer = Completer<MediaResolveResult?>();
+    var remaining = futures.length;
+    MediaResolveResult? lastNonNull;
+
+    for (final future in futures) {
+      future.then((res) {
+        if (completer.isCompleted) return;
+        if (res != null) {
+          lastNonNull = res;
+          if (res.isSuccess) {
+            completer.complete(res);
+            return;
+          }
+        }
+        remaining--;
+        if (remaining == 0 && !completer.isCompleted) {
+          completer.complete(lastNonNull);
+        }
+      }).catchError((_) {
+        if (completer.isCompleted) return;
+        remaining--;
+        if (remaining == 0 && !completer.isCompleted) {
+          completer.complete(lastNonNull);
+        }
+      });
+    }
+
+    return completer.future;
+  }
 
   final Dio _dio;
 
@@ -213,43 +260,30 @@ class SocialMediaService {
       // Fall through to Cobalt if it fails.
     }
 
-    // Facebook: try legacy v7 endpoint first (handles share/v and share/r links).
-    if (platform == 'Facebook') {
-      final fb = await _resolveV7Fallback(
-        trimmed,
-        platform,
-        audioOnly: audioOnly,
-        videoQuality: videoQuality,
-      );
-      if (fb != null && fb.isSuccess) return fb;
-    }
-
-    // Best-effort fallback for other platforms.
-    if (platform != 'YouTube' && platform != 'Facebook') {
-      final v7 = await _resolveV7Fallback(
-        trimmed,
-        platform,
-        audioOnly: audioOnly,
-        videoQuality: videoQuality,
-      );
-      if (v7 != null && v7.isSuccess) return v7;
-    }
-
-    // Twitter/X: try FixTweet-style API first.
+    // Facebook & general platforms: race v7 fallback + Cobalt concurrently
+    // instead of waiting for sequential timeouts.
     if (platform == 'X / Twitter') {
       final tw = await _resolveTwitter(trimmed);
       if (tw.isSuccess) return tw;
     }
 
-    final cobalt = await _resolveCobalt(
-      trimmed,
-      platform,
-      audioOnly: audioOnly,
-      videoQuality: videoQuality,
-      audioBitrate: audioBitrate,
-      audioFormat: audioFormat,
-    );
-    if (cobalt.isSuccess) return cobalt;
+    final raced = await raceResolvers([
+      _resolveV7Fallback(
+        trimmed,
+        platform,
+        audioOnly: audioOnly,
+        videoQuality: videoQuality,
+      ),
+      _resolveCobalt(
+        trimmed,
+        platform,
+        audioOnly: audioOnly,
+        videoQuality: videoQuality,
+        audioBitrate: audioBitrate,
+        audioFormat: audioFormat,
+      ),
+    ]);
+    if (raced != null && raced.isSuccess) return raced;
 
     if (platform == 'YouTube') {
       return const MediaResolveResult(
@@ -260,7 +294,7 @@ class SocialMediaService {
 
     return MediaResolveResult(
       items: [],
-      error: cobalt.error ??
+      error: raced?.error ??
           'Could not fetch media from $platform. Make sure the post is public.',
     );
   }
@@ -320,18 +354,34 @@ class SocialMediaService {
   }) async {
     final yt = YoutubeExplode();
     try {
-      final video = await yt.videos.get(url);
-      final manifest = await yt.videos.streamsClient.getManifest(
-        url,
-        ytClients: [
-          YoutubeApiClient.androidVr,
-          YoutubeApiClient.ios,
-          YoutubeApiClient.androidSdkless,
-        ],
-      );
+      final results = await Future.wait([
+        yt.videos.get(url).timeout(const Duration(seconds: 12)),
+        yt.videos.streamsClient
+            .getManifest(
+              url,
+              ytClients: [
+                YoutubeApiClient.androidVr,
+                YoutubeApiClient.ios,
+                YoutubeApiClient.tv,
+                YoutubeApiClient.androidSdkless,
+              ],
+            )
+            .timeout(const Duration(seconds: 15)),
+      ]);
+      final video = results[0] as Video;
+      final manifest = results[1] as StreamManifest;
 
       final streams = <StreamOption>[];
       final addedQualities = <String>{};
+
+      final durationSecs = video.duration?.inSeconds ?? 0;
+      int resolveStreamBytes(int rawBytes, int bps) {
+        if (rawBytes > 0) return rawBytes;
+        if (durationSecs > 0 && bps > 0) {
+          return (bps * durationSecs) ~/ 8;
+        }
+        return 0;
+      }
 
       // Muxed streams (Video + Audio combined)
       for (final s in manifest.muxed) {
@@ -343,7 +393,10 @@ class SocialMediaService {
               qualityLabel: qLabel,
               container: s.container.name,
               url: s.url.toString(),
-              sizeBytes: s.size.totalBytes,
+              sizeBytes: resolveStreamBytes(
+                s.size.totalBytes,
+                s.bitrate.bitsPerSecond,
+              ),
               bitrate: s.bitrate.bitsPerSecond,
               isAudioOnly: false,
             ),
@@ -361,7 +414,10 @@ class SocialMediaService {
               qualityLabel: qLabel,
               container: s.container.name,
               url: s.url.toString(),
-              sizeBytes: s.size.totalBytes,
+              sizeBytes: resolveStreamBytes(
+                s.size.totalBytes,
+                s.bitrate.bitsPerSecond,
+              ),
               bitrate: s.bitrate.bitsPerSecond,
               isAudioOnly: false,
             ),
@@ -386,7 +442,10 @@ class SocialMediaService {
               qualityLabel: 'Audio ${kbits}kbps ($tier • ${ext.toUpperCase()})',
               container: ext,
               url: audioStream.url.toString(),
-              sizeBytes: audioStream.size.totalBytes,
+              sizeBytes: resolveStreamBytes(
+                audioStream.size.totalBytes,
+                audioStream.bitrate.bitsPerSecond,
+              ),
               bitrate: audioStream.bitrate.bitsPerSecond,
               isAudioOnly: true,
             ),
@@ -533,8 +592,8 @@ class SocialMediaService {
             'User-Agent':
                 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           },
-          receiveTimeout: const Duration(seconds: 25),
-          sendTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 12),
+          sendTimeout: const Duration(seconds: 8),
           validateStatus: (s) => s != null && s < 500,
         ),
       );
@@ -624,8 +683,8 @@ class SocialMediaService {
             'User-Agent':
                 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
           },
-          receiveTimeout: const Duration(seconds: 25),
-          sendTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 12),
+          sendTimeout: const Duration(seconds: 8),
           validateStatus: (s) => s != null && s < 500,
         ),
       );
@@ -682,134 +741,183 @@ class SocialMediaService {
     String audioBitrate = '320',
     String audioFormat = 'mp3',
   }) async {
-    String? lastError;
-
-    for (final instance in cobaltInstances) {
-      try {
-        final res = await _dio.post<Map<String, dynamic>>(
-          instance,
-          data: {
-            'url': url,
-            'videoQuality': videoQuality,
-            'filenameStyle': 'basic',
-            'downloadMode': audioOnly ? 'audio' : 'auto',
-            if (audioOnly) 'audioFormat': audioFormat,
-            if (audioOnly) 'audioBitrate': audioBitrate,
-          },
-          options: Options(
-            headers: const {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            responseType: ResponseType.json,
-            receiveTimeout: const Duration(seconds: 45),
-            sendTimeout: const Duration(seconds: 20),
-            validateStatus: (s) => s != null && s < 500,
-          ),
+    final winner = await raceResolvers(
+      cobaltInstances
+          .map(
+            (instance) => _querySingleCobaltInstance(
+              instance,
+              url,
+              platform,
+              audioOnly: audioOnly,
+              videoQuality: videoQuality,
+              audioBitrate: audioBitrate,
+              audioFormat: audioFormat,
+            ),
+          )
+          .toList(),
+    );
+    return winner ??
+        const MediaResolveResult(
+          items: [],
+          error: 'Could not reach download service.',
         );
+  }
 
-        final data = res.data;
-        if (data == null) {
-          lastError = 'Empty response from download service';
-          continue;
+  Future<MediaResolveResult> _querySingleCobaltInstance(
+    String instance,
+    String url,
+    String platform, {
+    required bool audioOnly,
+    required String videoQuality,
+    required String audioBitrate,
+    required String audioFormat,
+  }) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        instance,
+        data: {
+          'url': url,
+          'videoQuality': videoQuality,
+          'filenameStyle': 'basic',
+          'downloadMode': audioOnly ? 'audio' : 'auto',
+          if (audioOnly) 'audioFormat': audioFormat,
+          if (audioOnly) 'audioBitrate': audioBitrate,
+        },
+        options: Options(
+          headers: const {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          responseType: ResponseType.json,
+          receiveTimeout: const Duration(seconds: 18),
+          sendTimeout: const Duration(seconds: 10),
+          validateStatus: (s) => s != null && s < 500,
+        ),
+      );
+
+      final data = res.data;
+      if (data == null) {
+        return const MediaResolveResult(
+          items: [],
+          error: 'Empty response from download service',
+        );
+      }
+
+      final status = data['status']?.toString() ?? '';
+      if (status == 'error') {
+        final code = (data['error'] is Map)
+            ? data['error']['code']?.toString()
+            : data['text']?.toString();
+        return MediaResolveResult(
+          items: [],
+          error: _friendlyCobaltError(code),
+        );
+      }
+
+      if (status == 'picker') {
+        final picker = data['picker'];
+        if (picker is! List || picker.isEmpty) {
+          return const MediaResolveResult(
+            items: [],
+            error: 'No media found in this post',
+          );
         }
-
-        final status = data['status']?.toString() ?? '';
-        if (status == 'error') {
-          final code = (data['error'] is Map)
-              ? data['error']['code']?.toString()
-              : data['text']?.toString();
-          lastError = _friendlyCobaltError(code);
-          // Auth / rate-limit → try next instance
-          if (code != null &&
-              (code.contains('auth') ||
-                  code.contains('rate') ||
-                  code.contains('jwt') ||
-                  code.contains('turnstile'))) {
-            continue;
-          }
-          // Content errors won't succeed on other instances either for same URL often,
-          // but still try next instance for relay failures.
-          if (code != null && code.contains('relay')) {
-            continue;
-          }
-          continue;
+        final titleBase = platform;
+        final items = <ResolvedMedia>[];
+        for (var i = 0; i < picker.length; i++) {
+          final item = picker[i];
+          if (item is! Map) continue;
+          final map = item.cast<String, dynamic>();
+          final dl = map['url']?.toString() ?? '';
+          if (dl.isEmpty) continue;
+          final type = map['type']?.toString();
+          final thumb = map['thumb']?.toString() ?? '';
+          final kind = _kindFromType(type, dl);
+          final ext = kind == MediaKind.video
+              ? 'mp4'
+              : (kind == MediaKind.gif ? 'gif' : 'jpg');
+          items.add(
+            ResolvedMedia(
+              sourceUrl: url,
+              downloadUrl: dl,
+              title: '$titleBase media ${i + 1}',
+              thumbnailUrl: thumb,
+              filename: '${platform.toLowerCase().replaceAll(' ', '_')}_$i.$ext',
+              kind: kind,
+              platform: platform,
+            ),
+          );
         }
+        if (items.isNotEmpty) return MediaResolveResult(items: items);
+        return const MediaResolveResult(
+          items: [],
+          error: 'No downloadable media in picker',
+        );
+      }
 
-        if (status == 'picker') {
-          final picker = data['picker'];
-          if (picker is! List || picker.isEmpty) {
-            lastError = 'No media found in this post';
-            continue;
-          }
-          final titleBase = platform;
-          final items = <ResolvedMedia>[];
-          for (var i = 0; i < picker.length; i++) {
-            final item = picker[i];
-            if (item is! Map) continue;
-            final map = item.cast<String, dynamic>();
-            final dl = map['url']?.toString() ?? '';
-            if (dl.isEmpty) continue;
-            final type = map['type']?.toString();
-            final thumb = map['thumb']?.toString() ?? '';
-            final kind = _kindFromType(type, dl);
-            final ext = kind == MediaKind.video
-                ? 'mp4'
-                : (kind == MediaKind.gif ? 'gif' : 'jpg');
-            items.add(
-              ResolvedMedia(
-                sourceUrl: url,
-                downloadUrl: dl,
-                title: '$titleBase media ${i + 1}',
-                thumbnailUrl: thumb,
-                filename: '${platform.toLowerCase().replaceAll(' ', '_')}_$i.$ext',
-                kind: kind,
-                platform: platform,
-              ),
-            );
-          }
-          if (items.isNotEmpty) return MediaResolveResult(items: items);
-          lastError = 'No downloadable media in picker';
-          continue;
+      if (status == 'tunnel' || status == 'redirect') {
+        final dl = data['url']?.toString() ?? '';
+        if (dl.isEmpty) {
+          return const MediaResolveResult(
+            items: [],
+            error: 'Download URL missing',
+          );
         }
+        final rawFilename = data['filename']?.toString();
+        final dlPath = Uri.tryParse(dl)?.path.toLowerCase() ?? dl.toLowerCase();
+        final dlKind = _kindFromPath(dlPath);
+        final fallbackExt = dlKind == MediaKind.gif
+            ? 'gif'
+            : (dlKind == MediaKind.image ? 'jpg' : 'mp4');
+        final filename = (rawFilename != null && rawFilename.isNotEmpty)
+            ? rawFilename
+            : 'media_${DateTime.now().millisecondsSinceEpoch}.$fallbackExt';
+        var kind = _kindFromPath(filename.toLowerCase());
+        if (kind == MediaKind.video && dlKind != MediaKind.video) {
+          kind = dlKind;
+        }
+        final title = filename.contains('.')
+            ? filename.substring(0, filename.lastIndexOf('.'))
+            : filename;
+        final thumb = (data['thumbnail'] ??
+                data['thumb'] ??
+                data['image'] ??
+                data['poster'] ??
+                '')
+            .toString();
+        return MediaResolveResult(
+          items: [
+            ResolvedMedia(
+              sourceUrl: url,
+              downloadUrl: dl,
+              title: title.replaceAll('_', ' '),
+              thumbnailUrl: thumb.isNotEmpty
+                  ? thumb
+                  : (kind == MediaKind.image || kind == MediaKind.gif ? dl : ''),
+              filename: filename,
+              kind: kind,
+              platform: platform,
+            ),
+          ],
+        );
+      }
 
-        if (status == 'tunnel' || status == 'redirect') {
-          final dl = data['url']?.toString() ?? '';
-          if (dl.isEmpty) {
-            lastError = 'Download URL missing';
-            continue;
-          }
-          final rawFilename = data['filename']?.toString();
-          final dlPath = Uri.tryParse(dl)?.path.toLowerCase() ?? dl.toLowerCase();
-          final dlKind = _kindFromPath(dlPath);
-          final fallbackExt = dlKind == MediaKind.gif
-              ? 'gif'
-              : (dlKind == MediaKind.image ? 'jpg' : 'mp4');
-          final filename = (rawFilename != null && rawFilename.isNotEmpty)
-              ? rawFilename
-              : 'media_${DateTime.now().millisecondsSinceEpoch}.$fallbackExt';
-          var kind = _kindFromPath(filename.toLowerCase());
-          if (kind == MediaKind.video && dlKind != MediaKind.video) {
-            kind = dlKind;
-          }
-          final title = filename.contains('.')
-              ? filename.substring(0, filename.lastIndexOf('.'))
-              : filename;
-          final thumb = (data['thumbnail'] ??
-                  data['thumb'] ??
-                  data['image'] ??
-                  data['poster'] ??
-                  '')
-              .toString();
+      // local-processing: use first tunnel URL if present
+      if (status == 'local-processing') {
+        final tunnels = data['tunnel'];
+        if (tunnels is List && tunnels.isNotEmpty) {
+          final dl = tunnels.first.toString();
+          final output = data['output'];
+          final filename = (output is Map ? output['filename'] : null)?.toString() ??
+              'media_${DateTime.now().millisecondsSinceEpoch}.mp4';
+          final kind = _kindFromPath(filename.toLowerCase());
           return MediaResolveResult(
             items: [
               ResolvedMedia(
                 sourceUrl: url,
                 downloadUrl: dl,
-                title: title.replaceAll('_', ' '),
-                thumbnailUrl: thumb.isNotEmpty
-                    ? thumb
-                    : (kind == MediaKind.image || kind == MediaKind.gif ? dl : ''),
+                title: filename,
+                thumbnailUrl: '',
                 filename: filename,
                 kind: kind,
                 platform: platform,
@@ -817,46 +925,23 @@ class SocialMediaService {
             ],
           );
         }
-
-        // local-processing: use first tunnel URL if present
-        if (status == 'local-processing') {
-          final tunnels = data['tunnel'];
-          if (tunnels is List && tunnels.isNotEmpty) {
-            final dl = tunnels.first.toString();
-            final output = data['output'];
-            final filename = (output is Map ? output['filename'] : null)?.toString() ??
-                'media_${DateTime.now().millisecondsSinceEpoch}.mp4';
-            final kind = _kindFromPath(filename.toLowerCase());
-            return MediaResolveResult(
-              items: [
-                ResolvedMedia(
-                  sourceUrl: url,
-                  downloadUrl: dl,
-                  title: filename,
-                  thumbnailUrl: '',
-                  filename: filename,
-                  kind: kind,
-                  platform: platform,
-                ),
-              ],
-            );
-          }
-        }
-
-        lastError = 'Unexpected response from download service';
-      } on DioException catch (e) {
-        lastError = e.message ?? 'Network error';
-        continue;
-      } catch (_) {
-        lastError = 'Failed to reach download service';
-        continue;
       }
-    }
 
-    return MediaResolveResult(
-      items: [],
-      error: lastError ?? 'All download services failed',
-    );
+      return const MediaResolveResult(
+        items: [],
+        error: 'Unexpected response from download service',
+      );
+    } on DioException catch (e) {
+      return MediaResolveResult(
+        items: [],
+        error: e.message ?? 'Network error',
+      );
+    } catch (_) {
+      return const MediaResolveResult(
+        items: [],
+        error: 'Failed to reach download service',
+      );
+    }
   }
 
   String _friendlyCobaltError(String? code) {

@@ -21,6 +21,9 @@ class DownloaderHomeTab extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -31,6 +34,7 @@ class DownloaderHomeTab extends StatelessWidget {
 
           // ── URL Input Container ───────────────────────────────────────────
           _buildUrlInputContainer(context, isDark),
+          _buildInlineErrorBanner(context, isDark),
           const SizedBox(height: 12),
 
           // ── Supported Platforms ───────────────────────────────────────────
@@ -57,6 +61,61 @@ class DownloaderHomeTab extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildInlineErrorBanner(BuildContext context, bool isDark) {
+    return Obx(() {
+      final msg = controller.errorMessage.value.trim();
+      if (msg.isEmpty) return const SizedBox.shrink();
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          decoration: BoxDecoration(
+            color: Colors.redAccent.withValues(alpha: isDark ? 0.16 : 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: Colors.redAccent.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.redAccent,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  msg,
+                  style: openSansMedium.copyWith(
+                    color: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Dismiss error',
+                onPressed: controller.clearError,
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.close_rounded,
+                  color: isDark ? Colors.red.shade200 : Colors.red.shade700,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   Widget _buildAppHeader(BuildContext context, bool isDark) {
@@ -378,29 +437,24 @@ class DownloaderHomeTab extends StatelessWidget {
       final isAudio = controller.selectedFormat.value == 'audio';
 
       if (isFetching) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _kBlue.withValues(alpha: 0.4)),
-            boxShadow: [
-              BoxShadow(
-                color: _kBlue.withValues(alpha: isDark ? 0.14 : 0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
+        return RepaintBoundary(
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _kBlue.withValues(alpha: 0.4)),
+            ),
+            child: const Center(
+              child: CustomAnimatedLoader(
+                size: 64,
+                icon: Icons.manage_search_rounded,
+                label: 'Preparing live preview & streams...',
               ),
-            ],
-          ),
-          child: const Center(
-            child: CustomAnimatedLoader(
-              size: 64,
-              icon: Icons.manage_search_rounded,
-              label: 'Preparing live preview & streams...',
             ),
           ),
-        ).animate().fadeIn(duration: 220.ms).scale(begin: const Offset(0.96, 0.96));
+        );
       }
 
       if (media == null) {
